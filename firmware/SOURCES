@@ -303,7 +303,7 @@ common/loader_strerror.c
 #ifdef RKW_FORMAT
 common/crc32-rkw.c
 #endif
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(HOSTED_USES_STORAGEAPI)
 common/dir.c
 common/disk_cache.c
 common/fat.c
@@ -318,7 +318,7 @@ common/dircache.c
 common/pathfuncs.c
 common/fdprintf.c
 common/linked_list.c
-#if (!(CONFIG_PLATFORM & PLATFORM_HOSTED))
+#if (!(CONFIG_PLATFORM & PLATFORM_HOSTED)) || defined(HOSTED_USES_STORAGEAPI)
 common/rb_namespace.c
 #endif
 common/rectangle.c
@@ -588,6 +588,8 @@ drivers/audio/ak4376.c
 drivers/audio/uda1341.c
 #elif defined(HAVE_CS42L55)
 drivers/audio/cs42l55.c
+#elif defined(HAVE_CS42L58)
+drivers/audio/cs42l58.c
 #elif defined (HAVE_RK27XX_CODEC)
 drivers/audio/rk27xx_codec.c
 #elif defined(HAVE_AIC3X)
@@ -1660,6 +1662,7 @@ target/arm/s5l8702/ipodnano4g/adc-nano4g.c
 target/arm/s5l8702/ipodnano4g/powermgmt-nano4g.c
 target/arm/s5l8702/ipodnano4g/power-nano4g.c
 target/arm/s5l8702/ipodnano4g/nand-nano4g.c
+target/arm/s5l8702/ipodnano4g/ftl-nano4g.c
 #if (CONFIG_RTC == RTC_NANO4G)
 target/arm/s5l8702/ipodnano4g/rtc-nano4g.c
 #endif
@@ -2154,26 +2157,29 @@ target/hosted/tinyalsa/pcm.c
 #ifdef CPU_ARM
 asm/arm/lcd-as-memframe.S
 #endif
-target/hosted/game_console/kernel-console.c
-target/hosted/game_console/thread-console.c
-target/hosted/game_console/timer-console.c
-target/hosted/game_console/lib/sys_atomic.c
-target/hosted/game_console/lib/sys_file_common.c
+#ifndef N3DS
+/* the PSP runs Rockbox's native scheduler and file stack (psp/) */
 target/hosted/game_console/lib/sys_timer_common.c
-target/hosted/game_console/lib/bfile/bfile-rwmutex.c
 target/hosted/game_console/lib/sys_cond_generic.c
+#endif
+target/hosted/game_console/lib/sys_atomic.c
+#ifdef N3DS
+target/hosted/game_console/lib/sys_file_common.c
+#endif
 
 #ifdef N3DS
 target/hosted/game_console/lib/sys_file_3ds.c
+target/hosted/game_console/lib/sys_fs_async_3ds.c
 target/hosted/game_console/lib/sys_dir_3ds.c
-target/hosted/game_console/lib/sys_thread_3ds.c
 target/hosted/game_console/lib/sys_timer_3ds.c
+target/hosted/game_console/3ds/kernel-3ds.c
 target/hosted/game_console/lib/bfile/bfile-3ds.c
 target/hosted/game_console/3ds/backlight-3ds.c
 target/hosted/game_console/3ds/button-3ds.c
 target/hosted/game_console/3ds/filesystem-3ds.c
 target/hosted/game_console/3ds/lc-3ds.c
 target/hosted/game_console/3ds/lcd-bitmap-3ds.c
+target/hosted/game_console/3ds/lcd-gpu-3ds.c
 target/hosted/game_console/3ds/lc-program-resolver.c
 target/hosted/game_console/3ds/luminance-3ds.c
 target/hosted/game_console/3ds/pcm-3ds.c
@@ -2183,16 +2189,20 @@ target/hosted/game_console/3ds/system-3ds.c
 #endif /* N3DS */
 
 #ifdef SONY_PSP
-target/hosted/game_console/lib/sys_file_psp.c
-target/hosted/game_console/lib/sys_dir_psp.c
+/* native scheduler */
+target/hosted/game_console/psp/kernel-psp.c
+target/hosted/game_console/psp/thread-stack-psp.c
+/* native file stack on the raw Memory Stick */
+target/hosted/game_console/psp/ms-psp.c
+storage.c
 target/hosted/game_console/lib/sys_display_psp.c
+target/hosted/game_console/lib/sys_irq_psp.c
 target/hosted/game_console/lib/sys_kernel_hook.c
+target/hosted/game_console/lib/sys_storage_psp.c
 target/hosted/game_console/lib/sys_thread_psp.c
 target/hosted/game_console/lib/sys_timer_psp.c
-target/hosted/game_console/lib/bfile/bfile-psp.c
 target/hosted/game_console/psp/backlight-psp.c
 target/hosted/game_console/psp/button-psp.c
-target/hosted/game_console/psp/filesystem-psp.c
 target/hosted/game_console/psp/lc-psp.c
 target/hosted/game_console/psp/lcd-bitmap-psp.c
 target/hosted/game_console/psp/pcm-psp.c
@@ -2260,7 +2270,7 @@ kernel/semaphore.c
 #endif
 #ifdef HAVE_SDL_THREADS
 target/hosted/sdl/thread-sdl.c
-#elif !(CONFIG_PLATFORM & PLATFORM_GAME_CONSOLE)
+#else
 kernel/thread.c
 #endif
 kernel/thread-common.c

@@ -17305,14 +17305,41 @@
   user: core
   <source>
     *: none
-    radio: "Airplane mode is on. Disable it to use FM radio?"
+    innioasisy1: "Airplane mode is on. Disable it to use FM radio?"
   </source>
   <dest>
     *: none
-    radio: "Airplane mode is on. Disable it to use FM radio?"
+    innioasisy1: "Airplane mode is on. Disable it to use FM radio?"
   </dest>
   <voice>
     *: none
-    radio: "Airplane mode is on. Disable it to use FM radio?"
+    innioasisy1: "Airplane mode is on. Disable it to use FM radio?"
+</phrase>
+<phrase>
+  id: LANG_TAGNAVI_EDIT_MENUS
+  desc: Database menu, opens the menu editor
+  user: core
+  <source>
+    *: "Edit Menus"
+  </source>
+  <dest>
+    *: "Edit Menus"
+  </dest>
+  <voice>
+    *: "Edit Menus"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_EQUALIZER_OPTIMIZER
+  desc: in the equalizer settings menu, runs the EQ Optimizer plugin
+  user: core
+  <source>
+    *: "EQ Optimizer"
+  </source>
+  <dest>
+    *: "EQ Optimizer"
+  </dest>
+  <voice>
+    *: "Equalizer optimizer"
   </voice>
 </phrase>

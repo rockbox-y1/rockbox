@@ -928,7 +928,7 @@ devkitarmcc () {
     SHARED_LDFLAGS="-shared"
     SHARED_CFLAGS="-fPIC -fvisibility=hidden"
 
-    LDOPTS="-specs=3dsx.specs -L$DEVKITPRO/libctru/lib -L$DEVKITPRO/portlibs/3ds/lib -ldl -lCTRL -lctru -lm"
+    LDOPTS="-specs=3dsx.specs -L$DEVKITPRO/libctru/lib -L$DEVKITPRO/portlibs/3ds/lib -ldl -lCTRL -lcitro2d -lcitro3d -lctru -lm"
     GLOBAL_LDOPTS="$GLOBAL_LDOPTS -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
 
     # let's allow building shared libraries even if unresolved symbols are found,
@@ -953,8 +953,10 @@ pspsdkcc () {
         exit
     fi
 
-    # since no mips asm is required in the PSP port, set architecture to none
-    arch="none"
+    # Allegrex is a 32-bit MIPS CPU. GCC reports __mips=2 (its ISA baseline),
+    # but Rockbox uses ARCH_VERSION for the register width.
+    arch="mips"
+    arch_version="32"
 
     CC=$PSPDEV/bin/psp-gcc
     CPP=$PSPDEV/bin/psp-cpp
@@ -978,7 +980,8 @@ pspsdkcc () {
 
     GCCOPTS="$GCCOPTS -fno-builtin -g -Wno-unused-result"
     GCCOPTS="$GCCOPTS -I$PSPDEV/psp/include -I$PSPSDK/include"
-    GCCOPTS="$GCCOPTS -G0"
+    # mips is predefined, but we want it for paths. use __mips instead
+    GCCOPTS="$GCCOPTS -G0 -Umips"
     GCCOPTS="$GCCOPTS -D_GNU_SOURCE=1 -D_REENTRANT"
 
     SHARED_LDFLAGS="-L$PSPDEV/psp/lib -lpspmodinfo -Wl,-zmax-page-size=128 -nostartfiles"
@@ -1760,23 +1763,23 @@ cat <<EOF
  225) NWZ-E580 series      240) Rocker (hosted)
  226) NWZ-A10 series                             ==AIGO==
  227) NW-A20 series        ==iBasso==            245) Eros Q / K (hosted)
- 228) NWZ-A860 series      250) DX50             247) Eros Q / K native
- 229) NWZ-S750 series      251) DX90                  (hw1/hw2 bl, all hw rb)
- 303) PSP (WIP)                                  248) Eros Q / K native
-                           ==xDuoo==                  (hw3 bl only)
- ==FiiO==                  241) X3               249) Eros Q / K native
- 246) M3K                  242) X3II                  (hw4 bl only)
+ 228) NWZ-A860 series      250) DX50             247) Eros Q / K (native)
+ 229) NWZ-S750 series      251) DX90
+ 303) PSP (WIP)
+                           ==xDuoo==
+ ==FiiO==                  241) X3
+ 246) M3K                  242) X3II
                            243) X20
  ==Shanling==                                    ==HiBy==
  260) Q1                   ==Surfans==           300) R3 Pro II
                            280) F28 (WIP)        301) R1
  ==Echo project==                                304) R1 baremetal (WIP)
- 270) Echo R1 (WIP)       ==Nintendo==          ==Hidizs==
-                          290) 3DS (WIP)        302) AP80 Pro Max (WIP)
+ 270) Echo R1 (WIP)        ==Nintendo==          ==Hidizs==
+                           290) 3DS (WIP)        302) AP80 Pro Max (WIP)
 
                                                  ==Innioasis==
                                                  310) Innioasis Y1 (WIP)
-EOF
+<EOF
 
   buildfor=`input`;
 
@@ -2693,7 +2696,6 @@ fi
    81|ipodnano4g)
     target_id=118
     modelname="ipodnano4g"
-    bootloader_only="1"
     target="IPOD_NANO4G"
     memory=32 # always
     arm1176jzscc
@@ -2707,7 +2709,7 @@ fi
     arm_thumb_boot=1
     # toolset is the tools within the tools directory that we build for
     # this particular target.
-    toolset=$ipodbitmaptools
+    toolset="$ipodbitmaptools fmssasm"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="arm"
     t_manufacturer="s5l8702"
@@ -3780,6 +3782,7 @@ fi
     boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
     output="rockbox.rockern"
     bootoutput="bootloader.rockern"
+    sysfont="08-Rockfont"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$x1000tools"
@@ -3953,67 +3956,6 @@ fi
     t_manufacturer="ingenic_x1000"
     t_soc="ingenic"
     t_model="erosqnative"
-    # player version, for bootloader usage
-    # versions 1 and 2 both use 1
-    extradefines="$extradefines -DEROSQN_VER=1"
-    ;;
-
-   248|erosqnative_v3)
-    target_id=116
-    modelname="erosqnative_v3"
-    bootloader_only="1"
-    target="EROS_QN"
-    memory=32
-    mipsr2elcc
-    appextra=""
-    plugins="yes"
-    tool="$rootdir/tools/scramble -add=erosqnative "
-    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
-    output="rockbox.erosq"
-    bootoutput="bootloader.erosq"
-    sysfontbl="16-Terminus"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset="$x1000tools"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="mips"
-    t_manufacturer="ingenic_x1000"
-    t_soc="ingenic"
-    t_model="erosqnative"
-    # player version, for bootloader usage
-    # version 3
-    extradefines="$extradefines -DEROSQN_VER=3"
-    ;;
-
-    249|erosqnative_v4)
-    target_id=116
-    modelname="erosqnative_v4"
-    bootloader_only="1"
-    target="EROS_QN"
-    memory=32
-    mipsr2elcc
-    appextra=""
-    plugins="yes"
-    tool="$rootdir/tools/scramble -add=erosqnative "
-    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
-    output="rockbox.erosq"
-    bootoutput="bootloader.erosq"
-    sysfontbl="16-Terminus"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset="$x1000tools"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="mips"
-    t_manufacturer="ingenic_x1000"
-    t_soc="ingenic"
-    t_model="erosqnative"
-    # player version, for bootloader usage
-    # version 4
-    extradefines="$extradefines -DEROSQN_VER=4"
     ;;
 
    232|ihifi770c)
@@ -4498,6 +4440,7 @@ fi
       debug=""
       if [ "$bootloader_only" = "1" ]; then
         do_bootloader
+        btype="B" # set it explicitly since RET only gets here as well
         echo "Bootloader build selected"
       else
         btype="N" # set it explicitly since RET only gets here as well
