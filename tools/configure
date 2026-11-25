@@ -1779,7 +1779,7 @@ cat <<EOF
 
                                                  ==Innioasis==
                                                  310) Innioasis Y1 (WIP)
-<EOF
+EOF
 
   buildfor=`input`;
 
