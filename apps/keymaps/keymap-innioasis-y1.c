@@ -94,6 +94,8 @@ static const struct button_mapping button_context_wps[]  = {
     { ACTION_WPS_MENU,          BUTTON_MENU|BUTTON_REL,         BUTTON_MENU },
     { ACTION_WPS_QUICKSCREEN,   BUTTON_MENU|BUTTON_REPEAT,      BUTTON_MENU },
     { ACTION_STD_KEYLOCK,       BUTTON_MENU|BUTTON_PLAY,        BUTTON_NONE },
+    { ACTION_SCREENOFF,         BUTTON_Y1_SCREENOFF,            BUTTON_NONE },
+    { ACTION_SHUTDOWN,          BUTTON_Y1_SHUTDOWN,             BUTTON_NONE },
 
     LAST_ITEM_IN_LIST,
 }; /* button_context_wps */
