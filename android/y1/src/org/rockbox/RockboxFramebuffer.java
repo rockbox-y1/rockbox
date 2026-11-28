@@ -131,6 +131,18 @@ public class RockboxFramebuffer extends SurfaceView
     private static long lastScrollPressTime = 0;
     private static final long SCROLL_REPEAT_THRESHOLD_MS = 100;
 
+    /* Drop all pressed-button state. Called when the screen turns on or the
+     * window regains focus: Android does not guarantee that the ACTION_UP of
+     * a key pressed during the transition is delivered, which would leave the
+     * button marked as held (actions repeat until the key is pressed again). */
+    static void resetButtonState() {
+        playHeld = false;
+        backHeld = false;
+        backSentAsMenu = false;
+        lastScrollPressTime = 0;
+        buttonReset();
+    }
+
     public static void screenOff() {
         try {
             PowerManager pm = (PowerManager) RockboxService.getInstance()
@@ -278,19 +290,17 @@ public class RockboxFramebuffer extends SurfaceView
 
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         long currentTime = System.currentTimeMillis();
-        /* Other keys */
 
-        if ((keyCode == SCROLL_BACK_KEYCODE || keyCode == SCROLL_FWD_KEYCODE) && 
-            (currentTime - lastScrollPressTime <= SCROLL_REPEAT_THRESHOLD_MS)){
+        if (keyCode == SCROLL_BACK_KEYCODE || keyCode == SCROLL_FWD_KEYCODE) {
             lastScrollPressTime = currentTime;
-            return true;
-        } else {
-            if (keyCode == SCROLL_BACK_KEYCODE || keyCode == SCROLL_FWD_KEYCODE) {
-                lastScrollPressTime = currentTime;
-                return true;
-            }
+            /* The wheel sends down+up pairs, so forward the release here too.
+             * Native release is a no-op if the button isn't marked pressed,
+             * but this prevents a stuck button when the matching down arrived
+             * via another path (media button receiver/service) that does not
+             * schedule the synthetic 50 ms release. */
             return handleKey(keyCode, false);
         }
+        return handleKey(keyCode, false);
     }
 
     private int getDpi()
@@ -306,6 +316,7 @@ public class RockboxFramebuffer extends SurfaceView
     private native void touchHandler(boolean down, int x, int y);
     public native static boolean buttonHandler(int keycode, boolean state);
     public native static boolean buttonHandlerRepeat(int keycode);
+    public native static void buttonReset();
     private static native boolean isBackButtonIgnored();
     public native static void triggerVibrationNative(int baseDuration, int boostDuration, boolean immediate);
 

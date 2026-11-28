@@ -127,6 +127,9 @@ public class RockboxActivity extends Activity
         keyLock(keyLockWasActive);
         /* continue timers */
         autoPoweroffSuspend(false);
+        /* a button pressed while the screen was off may never have gotten
+         * its ACTION_UP delivered -> release everything to avoid stuck keys */
+        RockboxFramebuffer.resetButtonState();
     }
 
     /* this is also called when the backlight goes off,
@@ -166,6 +169,7 @@ public class RockboxActivity extends Activity
         if (hasFocus) {
             MediaButtonReceiver.setDpadMode(0);
             autoPoweroffSuspend(false);
+            RockboxFramebuffer.resetButtonState();
             Log.d("RockboxActivity", "back in Rockbox, disable dpad mode");
         }
         /* also check if the screen is on since the activity also loose focus if screen is off while in Rockbox */

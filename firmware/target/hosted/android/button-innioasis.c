@@ -263,6 +263,23 @@ Java_org_rockbox_RockboxFramebuffer_buttonHandler(JNIEnv*env, jclass class,
     return true;
 }
 
+JNIEXPORT void JNICALL
+Java_org_rockbox_RockboxFramebuffer_buttonReset(JNIEnv*env, jclass class)
+{
+    (void)env;
+    (void)class;
+
+    pthread_mutex_lock(&btn_mutex);
+    last_btns = 0;
+    pending_buttons = 0;
+    drv_last_read = 0;
+    drv_lastbtn = 0;
+    center_down_tick = 0;
+    center_screenoff_sent = false;
+    center_shutdown_sent = false;
+    pthread_mutex_unlock(&btn_mutex);
+}
+
 /*
  * Trigger vibration for button feedback
  */
