@@ -102,14 +102,19 @@ public class RockboxFramebuffer extends SurfaceView
                     backSentAsMenu = true;
                     return buttonHandler(KeyEvent.KEYCODE_MENU, true);
                 }
-                /* solo back press in main menu, exit rockbox */
+                /* solo back press in main menu -> exit to launcher (unless keylock) */
                 return buttonHandler(keyCode, true);
             } else {
                 if (backSentAsMenu) {
                     backSentAsMenu = false;
                     buttonHandler(KeyEvent.KEYCODE_MENU, false);
+                    /* combo was handled as MENU, consume release */
+                    return true;
                 }
-                return buttonHandler(keyCode, false);
+                boolean consumed = buttonHandler(keyCode, false);
+                if (isBackButtonIgnored() && RockboxActivity.isKeyLocked())
+                    return true;
+                return consumed;
             }
         }
         return buttonHandler(keyCode, down);
