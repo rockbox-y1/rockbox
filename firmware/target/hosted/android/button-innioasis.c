@@ -140,6 +140,13 @@ static int drv_last_read = 0;
 static int drv_lastbtn = 0;
 static pthread_mutex_t btn_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+/* Android can lose the BUTTON UP of a key when several keys are held at once (causing
+ * "sticky" keys. While a key is held, Android keeps sending repeat events, so if
+ * no press/repeat has arrived for this long, any button (unless center) in last_btns
+ * is stuck and gets cleared (debounce then posts the release event) */
+#define Y1_STUCK_TIMEOUT_TICKS (2 * HZ)
+static long last_input_tick = 0;
+
 JNIEXPORT bool JNICALL
 Java_org_rockbox_RockboxFramebuffer_buttonHandler(JNIEnv*env, jclass class,
                                                   jint keycode, jboolean state)
@@ -237,6 +244,7 @@ Java_org_rockbox_RockboxFramebuffer_buttonHandler(JNIEnv*env, jclass class,
         }
     } else {
         last_btns |= button;
+        last_input_tick = current_tick;
         if (button == BUTTON_SCROLL_BACK || button == BUTTON_SCROLL_FWD)
             last_wheel_data = wheel_accel_data(button);
         if (button == BUTTON_SELECT)
@@ -277,6 +285,7 @@ Java_org_rockbox_RockboxFramebuffer_buttonReset(JNIEnv*env, jclass class)
     center_down_tick = 0;
     center_screenoff_sent = false;
     center_shutdown_sent = false;
+    last_input_tick = 0;
     pthread_mutex_unlock(&btn_mutex);
 }
 
@@ -447,6 +456,10 @@ Java_org_rockbox_RockboxFramebuffer_buttonHandlerRepeat(JNIEnv*env, jclass class
         if (button == BUTTON_SELECT && (center_screenoff_sent || center_shutdown_sent))
             return true;
 
+        pthread_mutex_lock(&btn_mutex);
+        last_input_tick = current_tick;
+        pthread_mutex_unlock(&btn_mutex);
+
         /* Post the repeat event */
         wait_rockbox_ready();
         reset_poweroff_timer();
@@ -472,6 +485,12 @@ Java_org_rockbox_RockboxFramebuffer_forceFullRedraw(JNIEnv* env, jobject thiz)
 int button_read_device(int *data)
 {
     pthread_mutex_lock(&btn_mutex);
+    /* watchdog for lost ACTION_UP events (see last_input_tick) */
+    if ((last_btns & ~BUTTON_SELECT) &&
+        current_tick - last_input_tick > Y1_STUCK_TIMEOUT_TICKS)
+    {
+        last_btns &= BUTTON_SELECT;
+    }
     int btn = last_btns | pending_buttons;
 
     /* forward wheel velocity to the button code so events posted

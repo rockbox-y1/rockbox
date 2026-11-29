@@ -214,6 +214,9 @@ static void button_tick(void)
     int diff;
     int btn;
     int data = 0;
+#ifdef INNIOASIS_Y1
+    int rel_retry = 0; /* released buttons whose release post failed, retry next tick */
+#endif
 
     button_remote_post();
 
@@ -229,17 +232,40 @@ static void button_tick(void)
 #ifdef HAVE_REMOTE_LCD
         if(diff & BUTTON_REMOTE)
             if(!skip_remote_release)
+#ifdef INNIOASIS_Y1
+            /* if the queue is full keep the bits in lastbtn to retry posting
+             * the release event on next tick instead of dropping it */
+            {
+                if (!button_queue_try_post(BUTTON_REL | diff, data))
+                    rel_retry |= diff;
+            }
+#else
                 button_queue_try_post(BUTTON_REL | diff, data);
+#endif
             else
                 skip_remote_release = false;
         else
 #endif
             if(!skip_release)
+#ifdef INNIOASIS_Y1
+            {
+                if (!button_queue_try_post(BUTTON_REL | diff, data))
+                    rel_retry |= diff;
+            }
+#else
                 button_queue_try_post(BUTTON_REL | diff, data);
+#endif
             else
                 skip_release = false;
 #else
+#ifdef INNIOASIS_Y1
+        {
+            if (!button_queue_try_post(BUTTON_REL | diff, data))
+                rel_retry |= diff;
+        }
+#else
         button_queue_try_post(BUTTON_REL | diff, data);
+#endif
 #endif
     }
     else
@@ -411,7 +437,11 @@ static void button_tick(void)
             count = 0;
         }
     }
+#ifdef INNIOASIS_Y1
+    lastbtn = (btn | rel_retry) & ~(BUTTON_REL | BUTTON_REPEAT);
+#else
     lastbtn = btn & ~(BUTTON_REL | BUTTON_REPEAT);
+#endif
 
     lastdata = data;
 }

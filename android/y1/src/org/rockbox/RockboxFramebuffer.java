@@ -107,7 +107,7 @@ public class RockboxFramebuffer extends SurfaceView
             } else {
                 if (backSentAsMenu) {
                     backSentAsMenu = false;
-                    return buttonHandler(KeyEvent.KEYCODE_MENU, false);
+                    buttonHandler(KeyEvent.KEYCODE_MENU, false);
                 }
                 return buttonHandler(keyCode, false);
             }
