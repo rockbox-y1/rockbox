@@ -151,7 +151,7 @@ sub make_install {
     }
     # Android has codecs installed as native libraries so they are not needed
     # in the zip.
-    if ($modelname !~ /android/) {
+    if ($modelname !~ /android|innioasisy1/) {
         glob_install("$src/codecs/*", "$libdir/codecs", "-m 0755");
     }
 
@@ -414,7 +414,7 @@ sub buildzip {
     }
     # add .nomedia on Android
     # in the zip.
-    if ($modelname =~ /android/) {
+    if ($modelname =~ /android|innioasisy1/) {
         open(NOMEDIA, ">$temp_dir/.nomedia")  || die "can't open .nomedia";
         close(NOMEDIA);
     }
@@ -470,7 +470,7 @@ sub buildzip {
 
     # Android has codecs installed as native libraries so they are not needed
     # in the zip.
-    if ($modelname !~ /android/) {
+    if ($modelname !~ /android|innioasisy1/) {
         find(find_copyfile(qr/.*\.codec/, abs_path("$temp_dir/codecs/")), 'lib/rbcodec/codecs');
     }
 

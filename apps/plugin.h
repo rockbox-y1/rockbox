@@ -83,7 +83,8 @@ int plugin_open(const char *plugin, const char *parameter);
 #include "metadata.h"
 #include "sound.h"
 #include "audio.h"
-#include "hw_h264.h"
+#include "hw_video_decoder.h"
+#include "hw_video_display.h"
 #include "voice_thread.h"
 #include "root_menu.h"
 #include "talk.h"
@@ -1048,8 +1049,8 @@ struct plugin_api {
     int (*path_strip_volume)(const char *name, const char **nameptr, bool greedy);
 #endif
 
-#ifdef HAVE_HW_H264
-    const struct hw_h264_api *hw_h264;
+#ifdef HAVE_HW_VIDEO_DECODER
+    const struct hw_video_decoder_api *(*get_hw_decoder)(int codec);
 #endif
 #ifdef HAVE_JPEG
     int (*clip_jpeg_fd)(int fd, int flags, unsigned long jpeg_size,
@@ -1062,6 +1063,9 @@ struct plugin_api {
     void (*settings_apply)(bool read_disk);
 #ifdef HAVE_TAGCACHE
     void (*tagtree_request_reload)(void);
+#endif
+#ifdef HAVE_HW_VIDEO_DISPLAY
+    const struct hw_video_display_api *hw_video_display;
 #endif
 };
 struct plugin_header {

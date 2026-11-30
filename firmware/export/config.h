@@ -395,6 +395,11 @@ Lyre prototype 1 */
 #define BINFMT_ROCK                 0 /* Rockbox ".rock" format */
 #define BINFMT_DLOPEN               1 /* dlopen-based */
 
+/* HAVE_HW_VIDEO_DECODER: the codecs of a target's hardware video decoders
+ * (combineable bit-flags; a new codec takes the next bit) */
+#define VIDEO_H264  (1 << 0)
+#define VIDEO_MPEG4 (1 << 1)
+
 /* now go and pick yours */
 #if defined(IRIVER_H100)
 #include "config/iriverh100.h"
@@ -805,16 +810,6 @@ Lyre prototype 1 */
 #define CONFIG_RDS  RDS_CFG_PROCESS /* thread processing+raw processing */
 #endif /* CONFIG_RDS */
 #endif /* HAVE_RDS_CAP */
-
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
-#if CONFIG_RTC == RTC_AS3514
-#if CONFIG_CPU == AS3525 || CONFIG_CPU == AS3525v2
-#define HAVE_RTC_IRQ
-#endif
-#elif CONFIG_RTC == RTC_MC13783
-#define HAVE_RTC_IRQ
-#endif
-#endif /* (CONFIG_PLATFORM & PLATFORM_NATIVE) */
 
 #ifndef CONFIG_ORIENTATION
 #if LCD_HEIGHT > LCD_WIDTH

@@ -201,14 +201,14 @@ static enum eCS_SUPPORTED_TAGS cuesheet_tag_get_option(const char *option)
 
 /* Add a chapter from a reader in the metadata code, keeping the tracks in
  * order of their start */
-static void cue_add_chapter(void *ctx, unsigned long ms, const char *title)
+static bool cue_add_chapter(void *ctx, unsigned long ms, const char *title)
 {
     struct cuesheet *cue = ctx;
     if (cue->track_count >= MAX_TRACKS)
     {
         /* Keep the first chapters in time, whatever order they come in */
         if (ms >= cue->tracks[MAX_TRACKS-1].offset)
-            return;
+            return false;
         cue->track_count--;
     }
 
@@ -220,6 +220,8 @@ static void cue_add_chapter(void *ctx, unsigned long ms, const char *title)
     memset(track, 0, sizeof(*track));
     track->offset = ms;
     strmemccpy(track->title, title, sizeof(track->title));
+
+    return cue->track_count < MAX_TRACKS;
 }
 
 /* parse cuesheet "cue_file" and store the information in "cue" */
@@ -299,8 +301,7 @@ bool parse_cuesheet(struct cuesheet_file *cue_file, struct cuesheet *cue)
             read_bytes = bytes_left;
     }
 
-    while ((line_len = read_line(fd, line, read_bytes)) > 0
-        && cue->track_count < MAX_TRACKS )
+    while ((line_len = read_line(fd, line, read_bytes)) > 0)
     {
         if (char_enc == CHAR_ENC_UTF_16_LE)
         {
@@ -327,6 +328,10 @@ bool parse_cuesheet(struct cuesheet_file *cue_file, struct cuesheet *cue)
         enum eCS_SUPPORTED_TAGS option = cuesheet_tag_get_option(s);
         if (option == eCS_TRACK)
         {
+            /* Stop at a track past the last that fits, not straight after
+               reading the last one, which still needs its index and title */
+            if (cue->track_count >= MAX_TRACKS)
+                break;
             cue->track_count++;
         }
         else if (option == eCS_INDEX_01)
@@ -437,7 +442,8 @@ bool parse_cuesheet(struct cuesheet_file *cue_file, struct cuesheet *cue)
             strmemccpy(cue->tracks[i].songwriter, cue->songwriter, MAX_NAME*3);
     }
 
-    return true;
+    /* A sheet with no tracks has nothing to show or skip between */
+    return cue->track_count > 0;
 }
 
 /* takes care of seeking to a track in a playlist

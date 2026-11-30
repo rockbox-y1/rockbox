@@ -136,6 +136,11 @@ $releasenotes="/wiki/ReleaseNotes400";
 	sim => 0,
         status => 2,
     },
+    'innioasisy1' => {
+        name => 'Innioasis Y1',
+	sim => 0,
+        status => 2,
+    },
     'ipod1g2g' => {
         name => 'iPod 1st and 2nd gen',
         status => 3,
