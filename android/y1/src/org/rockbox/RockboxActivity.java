@@ -21,6 +21,7 @@
 
 package org.rockbox;
 
+import org.rockbox.Helper.LibLoader;
 import org.rockbox.Helper.MediaButtonReceiver;
 import android.app.Activity;
 import android.app.ProgressDialog;
@@ -43,7 +44,7 @@ public class RockboxActivity extends Activity
     @Override
     public void onCreate(Bundle savedInstanceState) 
     {
-        System.loadLibrary("rockbox");
+        LibLoader.loadRockboxLibrary(this);
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,

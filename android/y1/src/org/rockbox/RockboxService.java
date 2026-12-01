@@ -30,6 +30,7 @@ import java.io.OutputStreamWriter;
 import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.rockbox.Helper.LibLoader;
 import org.rockbox.Helper.Logger;
 import org.rockbox.Helper.MediaButtonReceiver;
 import org.rockbox.Helper.RunForegroundManager;
@@ -224,8 +225,29 @@ public class RockboxService extends Service
                  * we ship, such as themes. It's needed to put it into a .so file
                  * because there's no other way to ship files and have access
                  * to them from native code
-                 */
-                File libMisc = new File("/data/data/org.rockbox/lib/libmisc.so");
+                 *
+                 * use the actual nativeLibraryDir so this also works when
+                 * installed as a system app (libs in /system/lib instead)
+                 *
+                 * fall back to the other possible lib locations in case
+                 * the installer did not extract libmisc.so there */
+                File libMisc = null;
+                String[] libMiscCandidates = {
+                    getApplicationInfo().nativeLibraryDir + "/libmisc.so",
+                    "/data/data/org.rockbox/lib/libmisc.so",
+                    "/system/lib/libmisc.so",
+                    "/system/lib64/libmisc.so",
+                    "/vendor/lib/libmisc.so",
+                };
+                for (String candidate : libMiscCandidates) {
+                    File f = new File(candidate);
+                    if (f.exists()) {
+                        libMisc = f;
+                        break;
+                    }
+                }
+                if (libMisc == null)
+                    libMisc = new File(libMiscCandidates[0]);
                 /* use arbitrary file to determine whether extracting is needed */
                 File arbitraryFile = new File(rockboxCreditsPath, "credits.rock");
                 File rockboxInfoFile = new File(rockboxSdDirPath, "rockbox-info.txt");
@@ -238,7 +260,7 @@ public class RockboxService extends Service
                 synchronized (lock) {
                     Bundle bdata = new Bundle();
                     bdata.putBoolean("unzip", doExtract);
-                    System.loadLibrary("rockbox");
+                    LibLoader.loadRockboxLibrary(RockboxService.this);
                     putResult(RESULT_LIB_LOADED, bdata);
                     lock.notify();
                 }

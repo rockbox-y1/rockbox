@@ -20,6 +20,7 @@
 
 #include <string.h> /* size_t */
 #include <dlfcn.h>
+#include "config.h"
 #include "file.h"
 #include "debug.h"
 #include "load_code.h"
@@ -33,6 +34,16 @@ void *lc_open(const char *filename, unsigned char *buf, size_t buf_size)
     const char *fpath = handle_special_dirs(filename, 0, path, sizeof(path));
 
     void *handle = dlopen(fpath, RTLD_NOW);
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    if (handle == NULL)
+    {
+        /* Depending on how Rockbox is installed (system app or user app), the libraries might be installed at different locations. If the fetch with the full path fails, use normal dlopen */
+        const char *soname = strrchr(fpath, '/');
+        soname = (soname != NULL) ? soname + 1 : fpath;
+        if (soname != fpath)
+            handle = dlopen(soname, RTLD_NOW);
+    }
+#endif
     if (handle == NULL)
     {
         DEBUGF("failed to load %s\n", filename);
