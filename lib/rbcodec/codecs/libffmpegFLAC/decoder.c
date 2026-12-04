@@ -54,7 +54,7 @@ static const int sample_rate_table[] ICONST_ATTR =
   0, 0, 0, 0 };
 
 static const int sample_size_table[] ICONST_ATTR = 
-{ 0, 8, 12, 0, 16, 20, 24, 0 };
+{ 0, 8, 12, 0, 16, 20, 24, 32 };
 
 static const int blocksize_table[] ICONST_ATTR = {
      0,    192, 576<<0, 576<<1, 576<<2, 576<<3,      0,      0, 
@@ -138,6 +138,12 @@ static int get_crc8(const uint8_t *buf, int count)
     return crc;
 }
 
+/* A sample of up to 32 bits: get_sbits() reads at most MIN_CACHE_BITS */
+static inline int32_t get_sample(GetBitContext *gb, int bps)
+{
+    return bps <= MIN_CACHE_BITS ? get_sbits(gb, bps) : get_sbits_long(gb, bps);
+}
+
 /* Escaped partitions are rare, so their reader stays out of IRAM. A width of
    0 means all residuals are zero, and a width can reach 31, beyond the 25
    bits get_sbits() can read. */
@@ -198,9 +204,9 @@ static int decode_residuals(FLACContext *s, int32_t *decoded, int pred_order)
 #if defined(CPU_ARM_CLASSIC) && !defined(FLAC_NO_RICE_ASM)
                     /* The assembly decodes the common case and falls
                        through anything it does not handle. Every unusual
-                       code still goes through the C reader, and k <= 17
-                       keeps a code inside the window the assembly reads. */
-                    if (tmp <= 17) {
+                       code still goes through the C reader, as do k of 29
+                       and 30, whose codes can reach real_limit. */
+                    if (tmp <= 28) {
                         int got = flac_rice_decode_arm(decoded, end - i, tmp,
                                                        &gb);
                         decoded += got;
@@ -237,7 +243,7 @@ int decode_subframe_fixed(FLACContext *s, int32_t* decoded, int pred_order, int 
     /* warm up samples */
     for (i = 0; i < pred_order; i++)
     {
-        decoded[i] = get_sbits(&s->gb, bps);
+        decoded[i] = get_sample(&s->gb, bps);
     }
 
     if (decode_residuals(s, decoded, pred_order) < 0)
@@ -280,7 +286,6 @@ int decode_subframe_fixed(FLACContext *s, int32_t* decoded, int pred_order, int 
     return 0;
 }
 
-#if !defined(CPU_COLDFIRE)
 /* The assembler kernels in arm.S implement flac_lpc_32_c exactly; keep the C
    version compiled anyway when they are in use, so that a build can A/B the
    two by defining FLAC_NO_LPC32_ASM. */
@@ -305,6 +310,53 @@ static void flac_lpc_32_c(int32_t *decoded, int coeffs[],
 
 }
 
+/* flac_decode_frame()'s yield, for flac_lpc_32() */
+static void (*flac_yield)(void);
+
+/* Samples the wide filter makes between yields. One channel of a frame is
+   otherwise one run of the decoder, at 24 bits tens of milliseconds on a
+   PP502x, during which nothing else on the core can draw. */
+#define FLAC_LPC_STEP 1024
+
+static void flac_lpc_32(int32_t *decoded, int coeffs[], int pred_order,
+                        int qlevel, int len, int bps) ICODE_ATTR_FLAC;
+static void flac_lpc_32(int32_t *decoded, int coeffs[], int pred_order,
+                        int qlevel, int len, int bps)
+{
+    int i, n;
+
+    (void)bps; /* used only by some of the kernels below */
+    for (i = pred_order; i < len; i += n) {
+        int32_t *d = decoded + i - pred_order;
+
+        n = len - i < FLAC_LPC_STEP ? len - i : FLAC_LPC_STEP;
+        #if defined(CPU_COLDFIRE)
+        /* the EMAC accumulates 48 bits, enough up to 24-bit streams */
+        if (bps > 25)
+            flac_lpc_32_c(d, coeffs, pred_order, qlevel, pred_order + n);
+        else
+            lpc_decode_emac_wide(n, qlevel, pred_order, decoded + i, coeffs);
+        #elif defined(FLAC_LPC32_ASM)
+        /* The 16-bit multiply kernel needs every history sample to fit a
+           signed halfword, which bps <= 16 guarantees, and checks its other
+           precondition itself. */
+        #if (ARM_ARCH >= 5) && defined(FLAC_LPC32_NARROW_ASM)
+        if (bps <= 16)
+            flac_lpc_32_arm_narrow(d, coeffs, pred_order, qlevel,
+                                   pred_order + n);
+        else
+        #endif
+        flac_lpc_32_arm(d, coeffs, pred_order, qlevel, pred_order + n);
+        #else
+        flac_lpc_32_c(d, coeffs, pred_order, qlevel, pred_order + n);
+        #endif
+
+        if (i + n < len)
+            flac_yield();
+    }
+}
+
+#if !defined(CPU_COLDFIRE)
 static void lpc_analyze_remodulate(int32_t *decoded, int coeffs[],
                                    int order, int qlevel, int len, int bps)
 {
@@ -344,7 +396,7 @@ static int decode_subframe_lpc(FLACContext *s, int32_t* decoded, int pred_order,
     /* warm up samples */
     for (i = 0; i < pred_order; i++)
     {
-        decoded[i] = get_sbits(&s->gb, bps);
+        decoded[i] = get_sample(&s->gb, bps);
     }
 
     coeff_prec = get_bits(&s->gb, 4) + 1;
@@ -390,29 +442,104 @@ static int decode_subframe_lpc(FLACContext *s, int32_t* decoded, int pred_order,
         }
         #endif
     } else {
-        #if defined(CPU_COLDFIRE)
-        lpc_decode_emac_wide(s->blocksize - pred_order, qlevel, pred_order,
-                             decoded + pred_order, coeffs);
-        #else
-        #if defined(FLAC_LPC32_ASM)
-        /* The 16-bit multiply kernel needs every history sample to fit a
-           signed halfword, which bps <= 16 guarantees, and checks its other
-           precondition itself. */
-        #if (ARM_ARCH >= 5) && defined(FLAC_LPC32_NARROW_ASM)
-        if (bps <= 16)
-            flac_lpc_32_arm_narrow(decoded, coeffs, pred_order, qlevel,
-                                   s->blocksize);
-        else
-        #endif
-        flac_lpc_32_arm(decoded, coeffs, pred_order, qlevel, s->blocksize);
-        #else
-        flac_lpc_32_c(decoded, coeffs, pred_order, qlevel, s->blocksize);
-        #endif
+        flac_lpc_32(decoded, coeffs, pred_order, qlevel, s->blocksize, bps);
 
+        #if !defined(CPU_COLDFIRE)
         if (s->bps <= 16)
             lpc_analyze_remodulate(decoded, coeffs, pred_order, qlevel, s->blocksize, bps);
         #endif
     }
+
+    return 0;
+}
+
+static int64_t get_sbits64(GetBitContext *gb, int n)
+{
+    if (n <= 32)
+        return get_sbits_long(gb, n);
+    int64_t hi = get_sbits(gb, n - 32);
+    return hi * 4294967296LL + get_bits_long(gb, 32);
+}
+
+/* The side channel of a 32-bit stream has 33 bits, so it decodes into
+   s->side, in 64 bits, with res as scratch for its residuals. Arithmetic
+   is unsigned so that a corrupt stream wraps instead of overflowing. */
+static NO_INLINE int decode_subframe_wide(FLACContext *s, int32_t *res,
+                                          int type, int wasted, int bps)
+{
+    GetBitContext *gb = &s->gb;
+    int64_t *out = s->side;
+    int coeffs[32];
+    int i, j, order, qlevel = 0;
+    bool lpc = type >= 32;
+
+    if (!out)
+        return -14;
+
+    if (type == 0)
+    {
+        int64_t v = get_sbits64(gb, bps);
+        for (i = 0; i < s->blocksize; i++)
+            out[i] = v;
+    }
+    else if (type == 1)
+    {
+        if (s->blocksize * bps > get_bits_left(gb))
+            return -12;
+        for (i = 0; i < s->blocksize; i++)
+            out[i] = get_sbits64(gb, bps);
+    }
+    else
+    {
+        if (lpc)
+            order = (type & ~0x20) + 1;
+        else if (type >= 8 && type <= 12)
+            order = type & ~0x8;
+        else
+            return -12;
+        if (order > s->blocksize)
+            return -10;
+
+        for (i = 0; i < order; i++)
+            out[i] = get_sbits64(gb, bps);
+
+        if (lpc) {
+            int coeff_prec = get_bits(gb, 4) + 1;
+            if (coeff_prec == 16)
+                return -6;
+            qlevel = get_sbits(gb, 5);
+            if (qlevel < 0)
+                return -7;
+            for (j = 0; j < order; j++)
+                coeffs[j] = get_sbits(gb, coeff_prec);
+        }
+
+        if (decode_residuals(s, res, order) < 0)
+            return -8;
+
+        for (i = order; i < s->blocksize; i++) {
+            uint64_t p = 0;
+            if (lpc) {
+                for (j = 0; j < order; j++)
+                    p += (uint64_t)coeffs[j] * out[i-j-1];
+                p = (int64_t)p >> qlevel;
+            } else {
+                switch (order) {
+                    case 1: p = out[i-1]; break;
+                    case 2: p = 2*(uint64_t)out[i-1] - out[i-2]; break;
+                    case 3: p = 3*(uint64_t)out[i-1] - 3*(uint64_t)out[i-2]
+                                + out[i-3]; break;
+                    case 4: p = 4*(uint64_t)out[i-1] - 6*(uint64_t)out[i-2]
+                                + 4*(uint64_t)out[i-3] - out[i-4]; break;
+                }
+            }
+            out[i] = p + res[i];
+        }
+    }
+
+    if (wasted)
+        for (i = 0; i < s->blocksize; i++)
+            out[i] = (uint64_t)out[i] << wasted;
 
     return 0;
 }
@@ -449,11 +576,14 @@ static inline int decode_subframe(FLACContext *s, int channel, int32_t* decoded)
         //fprintf(stderr,"%d wasted bits\n", wasted);
     }
 
+    if (bps + wasted > 32)
+        return decode_subframe_wide(s, decoded, type, wasted, bps);
+
 //FIXME use av_log2 for types
     if (type == 0)
     {
         //fprintf(stderr,"coding type: constant\n");
-        tmp = get_sbits(&s->gb, bps);
+        tmp = get_sample(&s->gb, bps);
         for (i = 0; i < s->blocksize; i++)
             decoded[i] = tmp;
     }
@@ -463,7 +593,7 @@ static inline int decode_subframe(FLACContext *s, int channel, int32_t* decoded)
         if (s->blocksize * bps > get_bits_left(&s->gb))
             return -12;
         for (i = 0; i < s->blocksize; i++)
-            decoded[i] = get_sbits(&s->gb, bps);
+            decoded[i] = get_sample(&s->gb, bps);
     }
     else if ((type >= 8) && (type <= 12))
     {
@@ -524,9 +654,10 @@ static int decode_frame(FLACContext *s, int variable_blocksize,
     }
 
     sample_size_code = get_bits(gb, 3);
+    /* not s->bps, which a false header found in a resync may have set */
     if(sample_size_code == 0)
-        bps= s->bps;
-    else if((sample_size_code != 3) && (sample_size_code != 7))
+        bps= s->stream_bps;
+    else if(sample_size_code != 3)
         bps = sample_size_table[sample_size_code];
     else 
     {
@@ -612,10 +743,19 @@ static int decode_frame(FLACContext *s, int variable_blocksize,
 static NO_INLINE int flac_downmix(FLACContext *s);
 static int flac_downmix(FLACContext *s)
 {
-    int32_t *FL, *FR, *FC, *SB, *RL, *RR, *RC;
+    int32_t *FL, *FR, *FC, *SB, *RL, *RR, *RC, *SL, *SR;
     int32_t *outL = s->decoded[0];
     int32_t *outR = s->decoded[1];
-    int i, scale=FLAC_OUTPUT_DEPTH-s->bps;
+    int i, ch, bps = s->bps, scale;
+
+    /* keep the sums below within 32 bits */
+    if (bps > 24) {
+        for (ch = 0; ch < s->channels; ch++)
+            for (i = 0; i < s->blocksize; i++)
+                s->decoded[ch][i] >>= bps - 24;
+        bps = 24;
+    }
+    scale = FLAC_OUTPUT_DEPTH - bps;
 
     switch(s->channels)
     {
@@ -705,11 +845,64 @@ static int flac_downmix(FLACContext *s)
                 FL++; FR++; SB++; FC++; RL++; RR++; RC++;
             }
             break;
+        case 8: /* 7.1 channel order: FL FR FC SUB RL RR SL SR */
+            FL = s->decoded[0];
+            FR = s->decoded[1];
+            FC = s->decoded[2];
+            RL = s->decoded[4];
+            RR = s->decoded[5];
+            SL = s->decoded[6];
+            SR = s->decoded[7];
+            /* The usual downmix: front plus -3 dB of centre, rear and
+               side, without the LFE, scaled to keep the sum in range.
+               LF = 0.32 LF + 0.23 FC + 0.23 RL + 0.23 SL
+               LR = 0.32 LR + 0.23 FC + 0.23 RR + 0.23 SR */
+            for (i=0; i<s->blocksize; ++i) {
+                uint32_t a = (uint32_t)*(FL)*82 +
+                             ((uint32_t)*(FC) + *(RL) + *(SL))*58;
+                uint32_t b = (uint32_t)*(FR)*82 +
+                             ((uint32_t)*(FC) + *(RR) + *(SR))*58;
+                /* 82/256, 58/256 */
+                *outL++ = (uint32_t)((int32_t)a >> 8) << scale;
+                *outR++ = (uint32_t)((int32_t)b >> 8) << scale;
+                FL++; FR++; FC++; RL++; RR++; SL++; SR++;
+            }
+            break;
         default: /* 1.0 and 2.0 do not need downmix, other formats unknown. */
             return -501;
             break;
     }
     return 0;
+}
+
+/* Decorrelation for streams of more than FLAC_OUTPUT_DEPTH bits, which
+   shift down to it. The side channel of a 32-bit stream is in s->side. */
+static NO_INLINE void flac_decorrelate_wide(FLACContext *s, int shift)
+{
+    int32_t *ch0 = s->decoded[0], *ch1 = s->decoded[1];
+    bool wide = s->bps == 32;
+    int i;
+
+    for (i = 0; i < s->blocksize; i++) {
+        int64_t l = ch0[i], r = ch1[i], side;
+        switch (s->ch_mode) {
+            case LEFT_SIDE:
+                r = l - (wide ? s->side[i] : r);
+                break;
+            case RIGHT_SIDE:
+                l = (wide ? s->side[i] : l) + r;
+                break;
+            case MID_SIDE:
+                side = wide ? s->side[i] : r;
+                r = l - (side >> 1);
+                l = r + side;
+                break;
+            default:
+                break;
+        }
+        ch0[i] = l >> shift;
+        ch1[i] = r >> shift;
+    }
 }
 
 int flac_decode_frame(FLACContext *s,
@@ -726,6 +919,8 @@ int flac_decode_frame(FLACContext *s,
        FF F8 69 02 00 00 9A 00 00 34 46 */
     if (buf_size < MIN_FRAME_SIZE)
         return buf_size;
+
+    flac_yield = yield;
 
     init_get_bits(&s->gb, buf, buf_size*8);
 
@@ -759,7 +954,9 @@ int flac_decode_frame(FLACContext *s,
 #endif
 
     scale=FLAC_OUTPUT_DEPTH-s->bps;
-    switch(s->ch_mode)
+    if (scale < 0 && s->channels <= 2)
+        flac_decorrelate_wide(s, -scale);
+    else switch(s->ch_mode)
     {
         case INDEPENDENT:
             if (s->channels <= 2) {

@@ -363,7 +363,7 @@ static unsigned int position_key = 0;
 #define PLAYBACK_LOG_PATH ROCKBOX_DIR "/playback.log"
 #define PLAYBACK_LOG_MAX_FILESZ_BYTES (511 << 10) /* 512k approx 1000-2500 tracks */
 #define PLAYBACK_LOG_MIN_ELAPSED_MS   (500) /* 500 milliseconds */
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
 #define PLAYBACK_LOG_BUFSZ (MAX_PATH * 10)
 static int playback_log_handle = 0; /* core_alloc handle for playback log buffer */
 #endif
@@ -788,6 +788,10 @@ static void track_list_free_info(struct track_info *infop)
     track_list_free_buf_info(tbip);
 }
 
+#ifdef HAVE_ALBUMART
+static void clear_last_folder_album_art(void);
+#endif
+
 /* Close all open handles in the range except the for the current track
    if preserving that */
 static void track_list_clear(unsigned int action)
@@ -827,6 +831,19 @@ static void track_list_clear(unsigned int action)
 
         hid = next_hid;
     }
+
+#ifdef HAVE_ALBUMART
+    /* The current track is kept, and a seek can make its audio rebuffer in
+       place: don't leave cached folder art that no track uses right after
+       it, or there may be no room to rebuffer and nothing to free */
+    if (action == TRACK_LIST_KEEP_CURRENT)
+    {
+        struct track_info info;
+        if (!track_list_current(0, &info) ||
+            info.aa_hid[0] != last_folder_aa_hid[0])
+            clear_last_folder_album_art();
+    }
+#endif
 }
 
 
@@ -1252,7 +1269,7 @@ void allocate_playback_log(void)
     if (!global_settings.playback_log)
         return;
 
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
     if (playback_log_handle == 0)
     {
         playback_log_handle = core_alloc(PLAYBACK_LOG_BUFSZ);
@@ -1303,7 +1320,7 @@ void add_playbacklog(struct mp3entry *id3)
         return;
     unsigned long timestamp = 0;
     ssize_t used = 0;
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
     ssize_t bufsz = 0;
     char *buf = NULL;
     /* if the user just enabled playback logging rather than stopping playback
@@ -1328,7 +1345,7 @@ void add_playbacklog(struct mp3entry *id3)
 #else
         timestamp = current_tick * (1000 / HZ); /* milliseconds */
 #endif
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
         if (buf)  /* we have a buffer allocd from core */
         {
             /*10:10:10:MAX_PATH\n*/
@@ -1357,7 +1374,7 @@ void add_playbacklog(struct mp3entry *id3)
         {
             return; /* failure */
         }
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
         if (buf) /* we have a buffer allocd from core */
         {
             buf = core_get_data_pinned(playback_log_handle); /* we might yield - pin it*/

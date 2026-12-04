@@ -25,7 +25,11 @@
 
 /* symbolic names for multiple choice configurations: */
 
-/* CONFIG_STORAGE (note these are combineable bit-flags) */
+/* CONFIG_STORAGE: the storage drivers of a target, in probe order. Each
+ * slot holds a type code, 0 ends the list; drives are numbered in slot
+ * order, e.g. for internal flash as drive 0 and the card after it:
+ *   #define CONFIG_STORAGE (STORAGE(0, NAND) | STORAGE(1, SD))
+ * Test it with CONFIG_STORAGE_HAS(SD) etc., never directly. */
 #define STORAGE_ATA_NUM     0
 #define STORAGE_MMC_NUM     1
 #define STORAGE_SD_NUM      2
@@ -36,15 +40,53 @@
 #define STORAGE_MS_NUM      7
 #define STORAGE_NUM_TYPES   8
 
-#define STORAGE_ATA         (1 << STORAGE_ATA_NUM)
-#define STORAGE_MMC         (1 << STORAGE_MMC_NUM)
-#define STORAGE_SD          (1 << STORAGE_SD_NUM)
-#define STORAGE_NAND        (1 << STORAGE_NAND_NUM)
-#define STORAGE_RAMDISK     (1 << STORAGE_RAMDISK_NUM)
-#define STORAGE_USB         (1 << STORAGE_USB_NUM)
+/* runtime driver ids, combinable into a mask (event routing,
+ * storage_drivers[]); not to be tested against CONFIG_STORAGE */
+#define STORAGE_ATA_BIT     (1 << STORAGE_ATA_NUM)
+#define STORAGE_MMC_BIT     (1 << STORAGE_MMC_NUM)
+#define STORAGE_SD_BIT      (1 << STORAGE_SD_NUM)
+#define STORAGE_NAND_BIT    (1 << STORAGE_NAND_NUM)
+#define STORAGE_RAMDISK_BIT (1 << STORAGE_RAMDISK_NUM)
+#define STORAGE_USB_BIT     (1 << STORAGE_USB_NUM)
  /* meant for APPLICATION targets (implicit for SIMULATOR) */
-#define STORAGE_HOSTFS      (1 << STORAGE_HOSTFS_NUM)
-#define STORAGE_MS          (1 << STORAGE_MS_NUM)
+#define STORAGE_HOSTFS_BIT  (1 << STORAGE_HOSTFS_NUM)
+#define STORAGE_MS_BIT      (1 << STORAGE_MS_NUM)
+
+#define STORAGE_SLOT_BITS   4
+#define STORAGE_MAX_SLOTS   8
+/* type code of a slot: 0 means none / end of the list. type##_NUM is
+ * pasted first: STORAGE_##type would form a poisoned name (see below) */
+#define STORAGE_CODE(type)  STORAGE_CODE_(type##_NUM)
+#define STORAGE_CODE_(num)  (STORAGE_##num + 1)
+/* storage driver TYPE (ATA, MMC, SD, ...) at probe position idx */
+#define STORAGE(idx, type)  (STORAGE_CODE(type) << (STORAGE_SLOT_BITS * (idx)))
+/* type code at probe position idx of CONFIG_STORAGE, 0 past the end */
+#define CONFIG_STORAGE_AT(idx) \
+    (((CONFIG_STORAGE) >> (STORAGE_SLOT_BITS * (idx))) & 0xf)
+/* the STORAGE_x_BIT of the driver at probe position idx, 0 past the end */
+#define CONFIG_STORAGE_BIT_AT(idx) \
+    ((1 << CONFIG_STORAGE_AT(idx)) >> 1)
+/* does the target have storage driver TYPE (ATA, MMC, SD, ...) */
+#define CONFIG_STORAGE_HAS(type) \
+    (CONFIG_STORAGE_AT(0) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(1) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(2) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(3) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(4) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(5) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(6) == STORAGE_CODE(type) || \
+     CONFIG_STORAGE_AT(7) == STORAGE_CODE(type))
+/* all the target's drivers as a mask of STORAGE_x_BIT (event routing) */
+#define CONFIG_STORAGE_MASK \
+    (CONFIG_STORAGE_BIT_AT(0) | CONFIG_STORAGE_BIT_AT(1) | \
+     CONFIG_STORAGE_BIT_AT(2) | CONFIG_STORAGE_BIT_AT(3) | \
+     CONFIG_STORAGE_BIT_AT(4) | CONFIG_STORAGE_BIT_AT(5) | \
+     CONFIG_STORAGE_BIT_AT(6) | CONFIG_STORAGE_BIT_AT(7))
+
+/* CONFIG_STORAGE used to be a mask of these: "CONFIG_STORAGE & STORAGE_SD"
+ * would still build but test the wrong thing, so the names are an error */
+#pragma GCC poison STORAGE_ATA STORAGE_MMC STORAGE_SD STORAGE_NAND
+#pragma GCC poison STORAGE_RAMDISK STORAGE_USB STORAGE_HOSTFS STORAGE_MS
 
 /* CONFIG_TUNER (note these are combineable bit-flags) */
 #define TEA5767    0x02 /* Philips */
@@ -56,6 +98,7 @@
 #define RDA5802    0x80 /* RDA Microelectronics */
 #define STFM1000   0x100 /* Sigmatel */
 #define ANDROID_FM  0x200 /* hosted Android, via /dev/fm ioctls (e.g. MT6572) */
+#define LV24230LP  0x400 /* Sanyo */
 
 /* CONFIG_CPU */
 #define MCF5249      5249
@@ -88,6 +131,7 @@
 #define STM32H743   32743
 #define N10480H     10480
 #define TACHYON     4000
+#define ATJ213X      2130
 
 /* platforms
  * bit fields to allow PLATFORM_HOSTED to be OR'ed e.g. with a
@@ -165,6 +209,7 @@
 #define HIDIZS_AP80MAX_PAD 80
 #define PSP_PAD            81
 #define INNIOASIS_Y1_PAD   82
+#define IRIVER_E150_PAD    83
 
 /* CONFIG_REMOTE_KEYPAD */
 #define H100_REMOTE   1
@@ -283,6 +328,7 @@
 #define LCD_ECHO_R1       72 /* ILI9342, as used by the Echo R1 */
 #define LCD_AGPTEK_ROCKER 73 /* ST7735S, as used by the Agptek Rocker (native) */
 #define LCD_HIBY_R1       74 /* as used by the HiBy R1 (native) */
+#define LCD_HX8347D       75 /* as used in the iriver E150 */
 
 /* LCD_PIXELFORMAT */
 #define HORIZONTAL_PACKING 1
@@ -321,6 +367,7 @@ Lyre prototype 1 */
 #define I2C_IMX233  17
 #define I2C_RK27XX  18
 #define I2C_X1000   19
+#define I2C_ATJ213X 20
 
 /* CONFIG_LED */
 #define LED_REAL     1 /* SW controlled LED (Archos recorders, player) */
@@ -334,6 +381,7 @@ Lyre prototype 1 */
 #define NAND_RK27XX  5
 #define NAND_IMX233  6
 #define NAND_S5L8720 7 /* Apple S5L8720 FMI controller (iPod nano 4G) */
+#define NAND_ATJ213X 8
 
 /* CONFIG_RK27XX_FTL: the on-flash format of an rk27xx target's NAND. A
  * target that does not define it builds only the FTL scheme finder. */
@@ -368,6 +416,7 @@ Lyre prototype 1 */
 #define RTC_NANO4G   26 /* Dialog Semiconductor D1759 ??? */
 #define RTC_STM32H743 27
 #define RTC_X1600    28 /* Ingenic X1600 */
+#define RTC_ATJ213X  29
 
 /* USB On-the-go */
 #define USBOTG_M66591   6591 /* M:Robe 500 */
@@ -382,6 +431,7 @@ Lyre prototype 1 */
 #define USBOTG_DESIGNWARE 6401 /* Synopsys DesignWare OTG, used in S5L8701/S5L8702/S5L8720/AS3252v2 */
 #define USBOTG_RK27XX   2700 /* Rockchip rk27xx */
 #define USBOTG_TNETV105 105  /* TI TNETV105 */
+#define USBOTG_ATJ213X  2130 /* CUSB2.0 core in ATJ213X */
 
 /* Multiple cores */
 #define CPU 0
@@ -609,6 +659,8 @@ Lyre prototype 1 */
 #include "config/hibyr1.h"
 #elif defined(HIDIZS_AP80MAX)
 #include "config/hidizsap80max.h"
+#elif defined(IRIVER_E150)
+#include "config/irivere150.h"
 #elif defined(SONY_PSP)
 #include "config/sonypsp.h"
 #elif defined(HIBY_R1_NATIVE)
@@ -914,7 +966,7 @@ Lyre prototype 1 */
  * pages in RAM (ftl-scheme-a.c) until a later write completes them;
  * storage_flush() commits them at shutdown, ROLO and wherever else it is
  * called. */
-#if (CONFIG_STORAGE & STORAGE_NAND) && defined(CONFIG_NAND) \
+#if CONFIG_STORAGE_HAS(NAND) && defined(CONFIG_NAND) \
     && (CONFIG_NAND == NAND_RK27XX) \
     && (CONFIG_RK27XX_FTL == RK27XX_FTL_SCHEME_A) \
     && !defined(HAVE_STORAGE_FLUSH)
@@ -923,11 +975,15 @@ Lyre prototype 1 */
 
 /* ATA drives may cache writes, so flush them before power may be cut: on
  * USB eject, at shutdown and on ROLO. */
-#if (CONFIG_STORAGE & STORAGE_ATA) && !defined(HAVE_STORAGE_FLUSH)
+#if CONFIG_STORAGE_HAS(ATA) && !defined(HAVE_STORAGE_FLUSH)
 #define HAVE_STORAGE_FLUSH
 #endif
 
-#if (CONFIG_STORAGE & (CONFIG_STORAGE - 1)) != 0
+#if !defined(__PCTOOL__) && CONFIG_STORAGE_AT(0) == 0
+#error CONFIG_STORAGE needs at least one STORAGE(0, type)
+#endif
+
+#if CONFIG_STORAGE_AT(1) != 0
 /* Multiple storage drivers */
 #define CONFIG_STORAGE_MULTI
 #endif
@@ -948,9 +1004,9 @@ Lyre prototype 1 */
 #if defined(HAVE_MULTIDRIVE)
 /* Multidrive strongly implies multivolume */
 #define HAVE_MULTIVOLUME
-#elif (CONFIG_STORAGE & STORAGE_SD)
+#elif CONFIG_STORAGE_HAS(SD)
 /* SD routinely have multiple partitions */
-#elif (CONFIG_STORAGE & STORAGE_ATA) && defined(HAVE_LBA48)
+#elif CONFIG_STORAGE_HAS(ATA) && defined(HAVE_LBA48)
 /* ATA routinely haves multiple partitions, but don't bother if we can't do LBA48 */
 #define HAVE_MULTIVOLUME
 #endif
@@ -1023,6 +1079,9 @@ Lyre prototype 1 */
 
 #if (CONFIG_CPU == S5L8702) || (CONFIG_CPU == S5L8720)
 #define USB_DRIVER_CLOSE
+#elif CONFIG_CPU == ATJ213X
+/* no cable interrupt: usb_tick polls usb_detect() */
+#define USB_DETECT_BY_REQUEST
 #else
 #define USB_STATUS_BY_EVENT
 #define USB_DETECT_BY_REQUEST
@@ -1092,6 +1151,7 @@ Lyre prototype 1 */
     || defined(CPU_S5L87XX) || (CONFIG_CPU == S3C2440) \
     || defined(APPLICATION) || (CONFIG_CPU == PP5002) \
     || (CONFIG_CPU == RK27XX) || (CONFIG_CPU == IMX233) ||              \
+    (CONFIG_CPU == ATJ213X) ||                                          \
     (defined(HAVE_LCD_COLOR) && (LCD_STRIDEFORMAT == HORIZONTAL_STRIDE))
 #define HAVE_SEMAPHORE_OBJECTS
 #endif
@@ -1188,7 +1248,8 @@ Lyre prototype 1 */
 #if defined(CPU_COLDFIRE) || \
     defined(CPU_PP) || \
     defined(CPU_S5L87XX) || \
-    (CONFIG_CPU == TCC7801)
+    (CONFIG_CPU == TCC7801) || \
+    (CONFIG_CPU == ATJ213X) /* Actions ATJ213X */
 # define USE_IRAM
 
 /* AS3525 +2MB: core, plugins, codecs */
@@ -1357,7 +1418,7 @@ Lyre prototype 1 */
 # define INCLUDE_TIMEOUT_API
 #endif
 
-#if (!defined(SIMULATOR) && !defined(HAVE_HOSTFS) && !(CONFIG_STORAGE & STORAGE_HOSTFS))
+#if (!defined(SIMULATOR) && !defined(HAVE_HOSTFS) && !CONFIG_STORAGE_HAS(HOSTFS))
 #define STORAGE_GET_INFO
 #endif
 
@@ -1396,6 +1457,10 @@ Lyre prototype 1 */
 #elif CONFIG_USBOTG == USBOTG_S3C6400X
 #define USB_HAS_BULK
 //#define USB_HAS_INTERRUPT -- seems to be broken
+#elif CONFIG_USBOTG == USBOTG_ATJ213X
+/* mass storage only: its endpoints take all 4KiB of the endpoint buffer
+ * RAM (usb-drv-atj213x.c) */
+#define USB_HAS_BULK
 #endif /* CONFIG_USBOTG */
 
 #if CONFIG_USBOTG == USBOTG_ARC

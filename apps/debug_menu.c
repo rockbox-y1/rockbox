@@ -61,10 +61,10 @@
 #include "storage.h"
 #include "fs_defines.h"
 #include "eeprom_24cxx.h"
-#if (CONFIG_STORAGE & STORAGE_MMC) || (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(MMC) || CONFIG_STORAGE_HAS(SD)
 #include "sdmmc.h"
 #endif
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
 #include "ata.h"
 #endif
 #endif /* CONFIG_PLATFORM & PLATFORM_NATIVE */
@@ -1282,11 +1282,11 @@ static bool view_battery(void)
 #endif /* INNIOASIS_Y1 */
 
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE)
-#if (CONFIG_STORAGE & STORAGE_MMC) || (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(MMC) || CONFIG_STORAGE_HAS(SD)
 
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 #define CARDTYPE "MMC"
-#elif (CONFIG_STORAGE & STORAGE_SD)
+#elif CONFIG_STORAGE_HAS(SD)
 #define CARDTYPE "microSD"
 #endif
 
@@ -1302,7 +1302,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
     static const unsigned char i_vmax[] = { 1, 5, 10, 25, 35, 45, 80, 200 };
     static const unsigned char * const kbit_units[] = { "kBit/s", "MBit/s", "GBit/s" };
     static const unsigned char * const nsec_units[] = { "ns", "µs", "ms" };
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
     static const char * const mmc_spec_vers[] = { "1.0-1.2", "1.4", "2.0-2.2",
         "3.1-3.31", "4.0" };
 #endif
@@ -1334,38 +1334,38 @@ static int disk_callback(int btn, struct gui_synclist *lists)
                     (int) card_extract_bits(card->cid, 59, 4));
             simplelist_addline(
                     "Prod: %d/%d",
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
                     (int) card_extract_bits(card->cid, 11, 4),
                     (int) card_extract_bits(card->cid, 19, 8) + 2000
-#elif (CONFIG_STORAGE & STORAGE_MMC)
+#elif CONFIG_STORAGE_HAS(MMC)
                     (int) card_extract_bits(card->cid, 15, 4),
                     (int) card_extract_bits(card->cid, 11, 4) + 1997
 #endif
                     );
             simplelist_addline(
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
                     "Ser#: 0x%08lx",
                     card_extract_bits(card->cid, 55, 32)
-#elif (CONFIG_STORAGE & STORAGE_MMC)
+#elif CONFIG_STORAGE_HAS(MMC)
                     "Ser#: 0x%04lx",
                     card_extract_bits(card->cid, 47, 16)
 #endif
                     );
 
             simplelist_addline("M=%02x, "
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
                     "O=%c%c",
                     (int) card_extract_bits(card->cid, 127, 8),
                     (int) card_extract_bits(card->cid, 119, 8),
                     (int) card_extract_bits(card->cid, 111, 8)
-#elif (CONFIG_STORAGE & STORAGE_MMC)
+#elif CONFIG_STORAGE_HAS(MMC)
                     "O=%04x",
                     (int) card_extract_bits(card->cid, 127, 8),
                     (int) card_extract_bits(card->cid, 119, 16)
 #endif
                     );
 
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
             int temp = card_extract_bits(card->csd, 125, 4);
             simplelist_addline(
                      "MMC v%s", temp < 5 ?
@@ -1385,7 +1385,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
                     "Nsac: %d clk", card->nsac);
             simplelist_addline(
                     "R2W: *%d", 1 << card->r2w_factor);
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
             int csd_structure = card_extract_bits(card->csd, 127, 2);
             const char *ver;
             switch(csd_structure) {
@@ -1415,7 +1415,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
                     i_vmin[card_extract_bits(card->csd, 55, 3)],
                     i_vmax[card_extract_bits(card->csd, 52, 3)]);
             }
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
             /*
              * Most drivers don't read SCR so an all zero value means
              * the driver didn't populate it. Valid SCRs will have at
@@ -1438,7 +1438,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
         {
             simplelist_setline("Not Found!");
         }
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
         else /* card->initialized < 0 */
         {
             simplelist_addline("Init Error! (%d)", card->initialized);
@@ -1452,7 +1452,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
     }
     return btn;
 }
-#elif  (CONFIG_STORAGE & STORAGE_ATA)
+#elif  CONFIG_STORAGE_HAS(ATA)
 static int disk_callback(int btn, struct gui_synclist *lists)
 {
     static const char atanums[] = { " 0 1 2 3 4 5 6" };
@@ -1880,7 +1880,7 @@ static int disk_callback(int btn, struct gui_synclist *lists)
 }
 #endif
 
-#if  (CONFIG_STORAGE & STORAGE_ATA)
+#if  CONFIG_STORAGE_HAS(ATA)
 static bool dbg_identify_info(void)
 {
     int fd = creat("/identify_info.bin", 0666);
@@ -1907,7 +1907,7 @@ static bool dbg_disk_info(void)
 {
     struct simplelist_info info;
     simplelist_info_init(&info, "Disk Info", 1, NULL);
-#if (CONFIG_STORAGE & STORAGE_MMC) || (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(MMC) || CONFIG_STORAGE_HAS(SD)
     char title[16];
     int card = 0;
     info.callback_data = (void*)&card;
@@ -2112,7 +2112,7 @@ static bool dbg_save_roms(void)
 
     return false;
 }
-#elif defined(CPU_PP) && !(CONFIG_STORAGE & STORAGE_SD)
+#elif defined(CPU_PP) && !CONFIG_STORAGE_HAS(SD)
 static bool dbg_save_roms(void)
 {
     int fd = creat("/internal_rom_000000-0FFFFF.bin", 0666);
@@ -2277,6 +2277,25 @@ static int radio_callback(int btn, struct gui_synclist *lists)
         simplelist_addline("chipid: 0x%lx", nfo.chipid);
     }
 #endif /* STFM1000 */
+#if (CONFIG_TUNER & LV24230LP)
+    IF_TUNER_TYPE(LV24230LP)
+    {
+        struct lv24230_dbg_info nfo;
+        lv24230_dbg_info(&nfo);
+        simplelist_setline("LV24230 regs:");
+        for (int i = 0; i < LV24230_NUM_REGS; i += 4)
+        {
+            char line[40];
+            int pos = 0;
+            for (int j = i; j < i + 4 && j < LV24230_NUM_REGS; j++)
+            {
+                pos += snprintf(line + pos, sizeof(line) - pos, " %02X:%02X",
+                                nfo.addr[j], nfo.regs[j] & 0xff);
+            }
+            simplelist_addline("%s", line);
+        }
+    }
+#endif /* LV24230LP */
 #if (CONFIG_TUNER & TEA5760)
     IF_TUNER_TYPE(TEA5760)
     {
@@ -2910,7 +2929,7 @@ static bool view_ram_info(void)
 
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(CONFIG_NAND) \
     && (CONFIG_NAND == NAND_RK27XX) \
-    && !(CONFIG_STORAGE & STORAGE_NAND)
+    && !CONFIG_STORAGE_HAS(NAND)
 #include "ftl-probe-rk27xx.h"
 
 /* The target does not know its NAND's FTL scheme yet: show what the
@@ -2963,7 +2982,7 @@ static bool dbg_ftl_scheme(void)
 
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(CONFIG_NAND) \
     && (CONFIG_NAND == NAND_RK27XX) \
-    && (CONFIG_STORAGE & STORAGE_NAND)
+    && CONFIG_STORAGE_HAS(NAND)
 #include "ftl-target.h"
 #endif
 
@@ -2985,7 +3004,7 @@ static const struct {
     bool (*function) (void); /* return true if USB was connected */
 } menuitems[] = {
 #if defined(CPU_COLDFIRE) || \
-    (defined(CPU_PP) && !(CONFIG_STORAGE & STORAGE_SD)) || \
+    (defined(CPU_PP) && !CONFIG_STORAGE_HAS(SD)) || \
     CONFIG_CPU == IMX31L || defined(CPU_TCC780X) || CONFIG_CPU == AS3525v2 || \
     CONFIG_CPU == AS3525 || CONFIG_CPU == RK27XX
         { "Dump ROM contents", dbg_save_roms },
@@ -3032,7 +3051,7 @@ static const struct {
 #endif
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(CONFIG_NAND) \
     && (CONFIG_NAND == NAND_RK27XX) \
-    && !(CONFIG_STORAGE & STORAGE_NAND)
+    && !CONFIG_STORAGE_HAS(NAND)
         { "View FTL scheme", dbg_ftl_scheme },
 #endif
 #ifdef FTL_SYS_ON_USB
@@ -3043,7 +3062,7 @@ static const struct {
 #endif
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE)
         { "View disk info", dbg_disk_info },
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
         { "Dump ATA identify info", dbg_identify_info},
 #ifdef HAVE_ATA_SMART
         { "View/Dump S.M.A.R.T. data", dbg_ata_smart},
