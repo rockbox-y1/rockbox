@@ -166,7 +166,7 @@ static int timestretch_callback(int action,
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
             if (global_settings.timestretch_enabled && !dsp_timestretch_available())
-                        splash(HZ, ID2P(LANG_PLEASE_REBOOT));
+                splash(HZ*2, ID2P(LANG_PLEASE_REBOOT));
             break;
     }
     lowlatency_callback(action, this_item, NULL);

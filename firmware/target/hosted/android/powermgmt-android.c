@@ -21,21 +21,13 @@
 
 #include <jni.h>
 #include <stdbool.h>
-#ifdef INNIOASIS_Y1
-#include <stdlib.h>
-#endif
 #include "config.h"
+#define _SYSTEM_WITH_JNI /* for getJavaEnvironment */
+#include "system.h"
 #ifdef INNIOASIS_Y1
 #include "power.h"
-#include "kernel.h"
-#include "misc.h"
-#include "splash.h"
-#include "lang.h"
-#include "settings.h"
-#include "../firmware/target/hosted/android/shutdown-innioasis.h"
 #endif
 
-extern JNIEnv *env_ptr;
 extern jclass  RockboxService_class;
 extern jobject RockboxService_instance;
 
@@ -49,49 +41,58 @@ static jobject BatteryMonitor_instance;
 
 static void new_battery_monitor(void)
 {
-    JNIEnv e = *env_ptr;
-    jclass class = e->FindClass(env_ptr, "org/rockbox/monitors/BatteryMonitor");
-    jmethodID constructor = e->GetMethodID(env_ptr, class,
+    /* may be called from the power thread, so use the current thread's env */
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return;
+    jclass class = (*env)->FindClass(env, "org/rockbox/monitors/BatteryMonitor");
+    if (class == NULL) {
+        (*env)->ExceptionClear(env);
+        return;
+    }
+    jmethodID constructor = (*env)->GetMethodID(env, class,
                                             "<init>",
                                             "(Landroid/content/Context;)V");
-    BatteryMonitor_instance = e->NewObject(env_ptr, class,
-                                            constructor,
-                                            RockboxService_instance);
+    jobject inst = (*env)->NewObject(env, class,
+                                     constructor,
+                                     RockboxService_instance);
+    BatteryMonitor_instance = (*env)->NewGlobalRef(env, inst);
+    (*env)->DeleteLocalRef(env, inst);
 
     /* cache the battery level field id */
-    __battery_level = (*env_ptr)->GetFieldID(env_ptr,
-                                            class,
-                                            "mBattLevel", "I");
+    __battery_level = (*env)->GetFieldID(env, class, "mBattLevel", "I");
 #ifdef INNIOASIS_Y1
     /* cache the charging type field id */
-    __plugged_status = (*env_ptr)->GetFieldID(env_ptr,
-                                            class,
-                                            "mPlugged", "I");
+    __plugged_status = (*env)->GetFieldID(env, class, "mPlugged", "I");
     /* cache the charging status field id */
-    __is_charging = (*env_ptr)->GetFieldID(env_ptr,
-                                            class,
-                                            "mCharging", "I");
+    __is_charging = (*env)->GetFieldID(env, class, "mCharging", "I");
 
     /* cache the battery time field id */
-    __battery_time_remaining = (*env_ptr)->GetFieldID(env_ptr, 
-                                            class, "mEstimatedMinutes", "I");
+    __battery_time_remaining = (*env)->GetFieldID(env, class, "mEstimatedMinutes", "I");
 #endif
+    (*env)->DeleteLocalRef(env, class);
 }
 
 int _battery_level(void)
 {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return -1;
     if (!BatteryMonitor_instance)
         new_battery_monitor();
-    return (*env_ptr)->GetIntField(env_ptr, BatteryMonitor_instance, __battery_level);
+    return (*env)->GetIntField(env, BatteryMonitor_instance, __battery_level);
 }
 
 #ifdef INNIOASIS_Y1
 unsigned int power_input_status(void)
 {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return POWER_INPUT_NONE;
     if (!BatteryMonitor_instance)
         new_battery_monitor();
 
-    int plugged_status = (*env_ptr)->GetIntField(env_ptr, BatteryMonitor_instance, __plugged_status);
+    int plugged_status = (*env)->GetIntField(env, BatteryMonitor_instance, __plugged_status);
     if (plugged_status == 1){
         return POWER_INPUT_USB_CHARGER;
     } else if (plugged_status == 2){
@@ -103,51 +104,51 @@ unsigned int power_input_status(void)
 
 bool charging_state(void)
 {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return false;
     if (!BatteryMonitor_instance)
         new_battery_monitor();
 
-    int is_charging = (*env_ptr)->GetIntField(env_ptr, BatteryMonitor_instance, __is_charging);
+    int is_charging = (*env)->GetIntField(env, BatteryMonitor_instance, __is_charging);
 
     return is_charging == 1;
 }
 
-void sys_poweroff(void)
-{
-    list_stop_handler();
-    splash(2*HZ, ID2P(LANG_SHUTTINGDOWN));
-    sleep(1);
-    android_shutdown_device(0);
-}
-
 int _battery_time(void)
 {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return -1;
     if (!BatteryMonitor_instance)
         new_battery_monitor();
-    
+
     int level = _battery_level();
     if (level < 0 || charging_state())
         return -1;
-    
-    int estimated = (*env_ptr)->GetIntField(env_ptr, BatteryMonitor_instance, 
+
+    int estimated = (*env)->GetIntField(env, BatteryMonitor_instance,
                                            __battery_time_remaining);
     return estimated > 0 ? estimated : -1;
 }
 
 int android_acquire_wakelock(void)
 {
-    if (env_ptr == NULL || RockboxService_instance == NULL) {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL || RockboxService_instance == NULL || RockboxService_class == NULL)
         return -1;
-    }
     static jmethodID firmware_switch_method = NULL;
     if (firmware_switch_method == NULL) {
-        firmware_switch_method = (*env_ptr)->GetMethodID(env_ptr, RockboxService_class, "acquireWakeLock", "()V");
+        firmware_switch_method = (*env)->GetMethodID(env, RockboxService_class,
+                                                      "acquireWakeLock", "()V");
         if (firmware_switch_method == NULL) {
+            (*env)->ExceptionClear(env);
             return -1;
         }
     }
-    (*env_ptr)->CallVoidMethod(env_ptr, RockboxService_instance, firmware_switch_method);
-    if ((*env_ptr)->ExceptionCheck(env_ptr)) {
-        (*env_ptr)->ExceptionClear(env_ptr);
+    (*env)->CallVoidMethod(env, RockboxService_instance, firmware_switch_method);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
         return -1;
     }
     return 0;
@@ -155,19 +156,21 @@ int android_acquire_wakelock(void)
 
 int android_release_wakelock(void)
 {
-    if (env_ptr == NULL || RockboxService_instance == NULL) {
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL || RockboxService_instance == NULL || RockboxService_class == NULL)
         return -1;
-    }
     static jmethodID firmware_switch_method = NULL;
     if (firmware_switch_method == NULL) {
-        firmware_switch_method = (*env_ptr)->GetMethodID(env_ptr, RockboxService_class, "releaseWakeLock", "()V");
+        firmware_switch_method = (*env)->GetMethodID(env, RockboxService_class,
+                                                      "releaseWakeLock", "()V");
         if (firmware_switch_method == NULL) {
+            (*env)->ExceptionClear(env);
             return -1;
         }
     }
-    (*env_ptr)->CallVoidMethod(env_ptr, RockboxService_instance, firmware_switch_method);
-    if ((*env_ptr)->ExceptionCheck(env_ptr)) {
-        (*env_ptr)->ExceptionClear(env_ptr);
+    (*env)->CallVoidMethod(env, RockboxService_instance, firmware_switch_method);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
         return -1;
     }
     return 0;

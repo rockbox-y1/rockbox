@@ -26,8 +26,9 @@
 #include "kernel.h"
 #include "lcd.h"
 #include "button.h"
-#ifdef INNIOASIS_Y1
 #include "debug.h"
+#ifdef INNIOASIS_Y1
+#include "powermgmt.h" /* y1_update_wakelock */
 #endif
 
 extern JNIEnv *env_ptr;
@@ -44,6 +45,10 @@ static int dpi;
 static int scroll_threshold;
 static bool display_on;
 static bool connected;
+#ifdef INNIOASIS_Y1
+static bool y1_screen_on = false;
+bool y1_screen_is_on(void) { return y1_screen_on; }
+#endif
 
 /* this might actually be called before lcd_init_device() or even main(), so
  * be sure to only access static storage initalized at library loading,
@@ -160,7 +165,7 @@ void lcd_update_rect(int x, int y, int width, int height)
             e->ExceptionDescribe(env_ptr);
             e->ExceptionClear(env_ptr);
         }
-        
+
         e->DeleteLocalRef(env_ptr, buffer);
         e->DeleteLocalRef(env_ptr, rect);
     }
@@ -190,6 +195,10 @@ Java_org_rockbox_RockboxFramebuffer_surfaceCreated(JNIEnv *env, jobject this,
         connected = true;
     }
     display_on = true;
+#ifdef INNIOASIS_Y1
+    y1_screen_on = true;
+    y1_update_wakelock(); /* screen on: wakelock only needed with screen off */
+#endif
 
     /* need to wait for button_queue to be valid to post to */
     wait_rockbox_ready();
@@ -208,15 +217,38 @@ JNIEXPORT void JNICALL
 Java_org_rockbox_RockboxFramebuffer_surfaceDestroyed(JNIEnv *e, jobject this,
                                                     jobject surfaceholder)
 {
-    (void)this; (void)surfaceholder;
+    (void)surfaceholder;
 
-    display_on = false;
+#ifdef INNIOASIS_Y1
+    y1_screen_on = false;
+    y1_update_wakelock(); /* screen off: hold wakelock if a timer is armed */
+#endif
 
-    (*e)->DeleteGlobalRef(e, RockboxFramebuffer_instance);
-    RockboxFramebuffer_instance = NULL;
-    (*e)->DeleteGlobalRef(e, AndroidRect_class);
-    AndroidRect_class = NULL;
+    /* only delete if the destroyed surface is the one currently in use to
+     * to avoid black screens (empty framebuffers) when there is a race
+     * condition with a newly created surface (eg. when the screen is turned
+     * back on) */
+    if ((*e)->IsSameObject(e, this, RockboxFramebuffer_instance))
+    {
+        display_on = false;
+
+        (*e)->DeleteGlobalRef(e, RockboxFramebuffer_instance);
+        RockboxFramebuffer_instance = NULL;
+        (*e)->DeleteGlobalRef(e, AndroidRect_class);
+        AndroidRect_class = NULL;
+    }
 }
+
+#ifdef INNIOASIS_Y1
+/* the Y1 Java side does its own cleanup in surfaceDestroyed() and then calls
+ * this to run the native part */
+JNIEXPORT void JNICALL
+Java_org_rockbox_RockboxFramebuffer_surfaceDestroyedNative(JNIEnv *e, jobject this,
+                                                            jobject surfaceholder)
+{
+    Java_org_rockbox_RockboxFramebuffer_surfaceDestroyed(e, this, surfaceholder);
+}
+#endif
 
 bool lcd_active(void)
 {

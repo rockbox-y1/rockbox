@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Thomas Martitz
  *
@@ -26,7 +25,7 @@ import android.util.Log;
 public class Logger
 {
     private static final String TAG = "Rockbox";
-    
+
     public static void i(String s)
     {
         Log.i(TAG, s);

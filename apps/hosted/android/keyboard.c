@@ -19,7 +19,7 @@
  ****************************************************************************/
 #include "config.h"
 
-#if ((CONFIG_PLATFORM&PLATFORM_ANDROID) || defined(INNIOASIS_Y1))
+#if (CONFIG_PLATFORM&PLATFORM_ANDROID)
 #include <jni.h>
 #include <stdbool.h>
 #include "string-extra.h"
@@ -44,8 +44,10 @@ Java_org_rockbox_RockboxKeyboardInput_put_1result(JNIEnv *env, jobject this,
     accepted = (bool)_accepted;
     if (accepted)
     {
-        new_string = _new_string;
-        (*env)->NewGlobalRef(env, new_string); /* prevet GC'ing */
+        /* must keep the global ref: _new_string is a local ref owned by the
+         * UI thread's frame and turns stale once it pops, while the rockbox
+         * thread reads new_string afterwards */
+        new_string = (*env)->NewGlobalRef(env, _new_string);
     }
     semaphore_release(&kbd_wakeup);
 }

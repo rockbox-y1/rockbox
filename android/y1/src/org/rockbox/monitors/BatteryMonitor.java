@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Thomas Martitz
  *
@@ -46,7 +45,7 @@ public class BatteryMonitor extends BroadcastReceiver
     private Timer mTimer;
     private TimerTask mTask;
     private PowerManager pm;
-    
+
     void startTimer() {
         /*
         * We get literally spammed with battery status updates
@@ -56,7 +55,10 @@ public class BatteryMonitor extends BroadcastReceiver
         mTimer = new Timer();
         mTask = new TimerTask() {
             public void run() {
-                if (pm.isScreenOn()){
+                /* keep reading battery state while the screen is on, or while
+                 * a wakelock is held (idle poweroff armed) so mPlugged doesn't
+                 * go stale and incorrectly block poweroff with the screen off */
+                if (pm.isScreenOn() || org.rockbox.RockboxService.isWakeLockHeld()){
                     attach();
                 }
             }
@@ -116,12 +118,12 @@ public class BatteryMonitor extends BroadcastReceiver
         }
 
         /* Battery life estimation */
-        double drainRate = mFullMinutes / 100; 
-        mEstimatedMinutes = (int) Math.round(mBattLevel * drainRate); 
+        double drainRate = mFullMinutes / 100;
+        mEstimatedMinutes = (int) Math.round(mBattLevel * drainRate);
 
         mContext.unregisterReceiver(this);
     }
-    
+
     void attach()
     {
         mContext.registerReceiver(this, mBattFilter);

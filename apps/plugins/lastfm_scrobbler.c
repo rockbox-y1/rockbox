@@ -202,6 +202,8 @@ static int scrobbler_menu_action(int selection, bool has_log)
             rb->set_option(ID2P(LANG_TRACK_INFO), &gConfig.tracknfo, RB_INT,
                            tracknfo_option, 3, NULL);
             break;
+        case 5: /* sep */
+            break;
         case 6: /* view playback log */
             if (crc != rb->crc_32(&gConfig, sizeof(struct scrobbler_cfg), 0xFFFFFFFF))
             {
@@ -484,7 +486,6 @@ static int sbl_create_entry(struct scrobbler_entry *entry, int output_fd)
                  track_len_rate_timestamp_mbid);
     #undef SEP
     #undef EOL
-
     return SCROBBLER_LOG_OK;
 }
 
@@ -500,6 +501,7 @@ static int sbl_check_or_open(bool check_only)
 #else
     used = rb->snprintf(scrobbler_file, sizeof(scrobbler_file), "/%s", BASE_FILENAME);
 #endif
+
     if (used <= 0 || used >= (int)sizeof(scrobbler_file))
     {
         logf("%s: not enough buffer space for log filename", __func__);
@@ -595,6 +597,7 @@ static bool pbl_parse_entry(struct scrobbler_entry *entry, const char *begin)
     const char *p_path = rb->strchr(++p_length, ':');
     if (!p_path || *(++p_path) == '\0')
         goto failure;
+
     entry->timestamp = pbl_parse_atoul(p_time);
     entry->elapsed = pbl_parse_atoul(p_elapsed);
     entry->length = pbl_parse_atoul(p_length);

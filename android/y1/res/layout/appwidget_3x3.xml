@@ -9,8 +9,8 @@
               <!-- style="@style/appwidget_background"-->
 
   <ImageView android:layout_height="16dp"
-  			 android:layout_width="wrap_content"
-  			 android:layout_marginTop="6dp"
+			android:layout_width="wrap_content"
+			android:layout_marginTop="6dp"
              android:scaleType="centerInside"
              android:background="@drawable/appwidget_infodisplay_background"
              android:src="@drawable/nowplaying" />

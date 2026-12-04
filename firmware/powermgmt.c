@@ -53,7 +53,7 @@
 #include "pcf50606.h"
 #endif
 
-#if (INNIOASIS_Y1)
+#ifdef INNIOASIS_Y1
 #include "powermgmt-android.h"
 #endif
 
@@ -116,9 +116,26 @@ static long last_event_tick = 0;
 
 #ifdef INNIOASIS_Y1
 /* Idle poweroff and sleep timer are only running when in RB.
- * This way there is no sudden poweroff after adjusting settings 
+ * This way there is no sudden poweroff after adjusting settings
  * and returning to RB */
 static bool auto_poweroff_suspended = false;
+
+/* Hold the wakelock only while a timer is armed and the screen is off
+ * (with the screen on the CPU is awake anyway, holding it just wastes
+ * battery) */
+static bool y1_wakelock_held = false;
+void y1_update_wakelock(void)
+{
+    bool want = (poweroff_timeout > 0 || sleeptimer_active)
+                && !auto_poweroff_suspended && !y1_screen_is_on();
+    int rc = 0;
+    if (want && !y1_wakelock_held)
+        rc = android_acquire_wakelock();
+    else if (!want && y1_wakelock_held)
+        rc = android_release_wakelock();
+    if (rc == 0)
+        y1_wakelock_held = want;
+}
 #endif
 
 #if BATTERY_CAPACITY_INC > 0
@@ -200,7 +217,8 @@ int battery_level(void)
  * on the battery level and the actual current usage. */
 int battery_time(void)
 {
-#if (CONFIG_BATTERY_MEASURE & TIME_MEASURE) || defined(HAVE_TIME_ESTIMATION) || defined(INNIOASIS_Y1)
+#if (CONFIG_BATTERY_MEASURE & TIME_MEASURE) || defined(HAVE_TIME_ESTIMATION) \
+    || defined(INNIOASIS_Y1)
     return time_now;
 #else
     return -1;
@@ -1094,11 +1112,8 @@ void shutdown_hw(enum shutdown_type sd_type)
 void set_poweroff_timeout(int timeout)
 {
     poweroff_timeout = timeout;
-#if (INNIOASIS_Y1)
-    if (timeout > 0)
-        android_acquire_wakelock();
-    else
-        android_release_wakelock();
+#ifdef INNIOASIS_Y1
+    y1_update_wakelock();
 #endif
 }
 
@@ -1132,7 +1147,6 @@ static void sys_shutdown_common(void)
 }
 #endif /* BOOTLOADER */
 
-#ifndef INNIOASIS_Y1
 void sys_poweroff(void)
 {
 #ifndef BOOTLOADER
@@ -1141,7 +1155,6 @@ void sys_poweroff(void)
     queue_broadcast(SYS_POWEROFF, 0);
 #endif
 }
-#endif
 
 /* not to be confused with system_reboot... :( */
 void sys_reboot(void)
@@ -1182,6 +1195,9 @@ static void set_sleep_timer(int seconds)
         sleeptimer_endtick = 0;
     }
     sleeptimer_duration = seconds;
+#ifdef INNIOASIS_Y1
+    y1_update_wakelock();
+#endif
 }
 
 bool get_sleep_timer_active(void)
@@ -1272,6 +1288,8 @@ void handle_auto_poweroff(void)
     }
 
 #ifdef INNIOASIS_Y1
+    y1_update_wakelock();
+
     /* Skip both countdowns if outside of Rockbox, low battery shutdown above is not affected */
     if (auto_poweroff_suspended)
         return;

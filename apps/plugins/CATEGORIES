@@ -63,7 +63,6 @@ lrcplayer,apps
 lua,viewers
 fractals,demos
 main_menu_config,apps
-podcast_downloader,apps
 matrix,demos
 maze,games
 mazezam,games
@@ -170,7 +169,6 @@ sokoban,games
 solitaire,games
 sort,viewers
 spacerocks,games
-speaker_toggle,apps
 splitedit,apps
 speedread,viewers
 star,games

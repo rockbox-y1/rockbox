@@ -199,7 +199,6 @@ MENUITEM_SETTING(flip_display, &global_settings.flip_display, flipdisplay_callba
 MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
             NULL, Icon_Display_menu
 #ifdef HAVE_BACKLIGHT
-#ifndef INNIOASIS_Y1
             ,&backlight_timeout
 # if CONFIG_CHARGING
             ,&backlight_timeout_plugged
@@ -215,7 +214,6 @@ MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
 # ifdef HAVE_LCD_SLEEP_SETTING
             ,&lcd_sleep_after_backlight_off
 # endif
-#endif
 # ifdef HAVE_BACKLIGHT_BRIGHTNESS
             ,&brightness_item
 # endif
@@ -626,9 +624,7 @@ MENUITEM_SETTING(codepage_setting, &global_settings.default_codepage, codepage_c
 
 MAKE_MENU(display_menu, ID2P(LANG_DISPLAY),
             NULL, Icon_Display_menu,
-#ifdef HAVE_BACKLIGHT
             &lcd_settings,
-#endif /* CONFIG_PLATFORM & PLATFORM_ANDROID */
 #ifdef HAVE_REMOTE_LCD
             &lcd_remote_settings,
 #endif

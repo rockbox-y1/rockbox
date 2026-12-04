@@ -1228,7 +1228,6 @@ static signed int blackjack_get_amount(const char *message,
       (CONFIG_KEYPAD == SANSA_E200_PAD) || \
       (CONFIG_KEYPAD == SANSA_FUZE_PAD) || \
       (CONFIG_KEYPAD == SANSA_CONNECT_PAD) || \
-      (CONFIG_KEYPAD == ANDROID_PAD) || \
       (CONFIG_KEYPAD == INNIOASIS_Y1_PAD) || \
       (CONFIG_KEYPAD == MPIO_HD300_PAD)
     rb->lcd_putsxy(LCD_WIDTH/2 - 9*w, LCD_HEIGHT/2 - h-2, " >>|:     +1");

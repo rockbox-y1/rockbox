@@ -114,10 +114,6 @@ static long lasttime = 0;
 #include "governor-ibasso.h"
 #endif
 
-#ifdef INNIOASIS_Y1
-#include "../firmware/target/hosted/android/brightness-innioasis.h"
-#endif
-
 #ifdef LOGF_ENABLE
 static char *debug_get_flags(uint32_t flags);
 #undef DEBUGF /* allow DEBUGF or logf not both */

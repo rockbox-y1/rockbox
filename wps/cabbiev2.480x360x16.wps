@@ -6,7 +6,7 @@
 %wd
 #
 # Load Backdrop
-%X(wpsbackdrop-480x360x16.bmp)
+%X(backdrop-480x360x16.bmp)
 #
 # Preload Images
 %xl(A,lock-480x360x16.bmp,0,0,2)

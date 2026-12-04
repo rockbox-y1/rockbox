@@ -47,9 +47,12 @@ int key_to_button(int keyboard_key)
 #endif
         case KEYCODE_MENU:
             return BUTTON_MENU;
+#ifdef INNIOASIS_Y1
         case KEYCODE_ENTER:
             return BUTTON_SELECT;
-#ifndef INNIOASIS_Y1
+#else
+        case KEYCODE_DPAD_CENTER:
+            return BUTTON_DPAD_CENTER;
         case KEYCODE_VOLUME_UP:
             return BUTTON_VOL_UP;
         case KEYCODE_VOLUME_DOWN:
@@ -84,7 +87,7 @@ unsigned multimedia_to_button(int keyboard_key)
             return BUTTON_MULTIMEDIA_PREV;
 #endif
 #ifdef INNIOASIS_Y1
-        /* KEYCODE_MEDIA_PLAY and KEYCODE_MEDIA_PAUSE are mapped to the the scroll buttons.
+        /* KEYCODE_MEDIA_PLAY and KEYCODE_MEDIA_PAUSE are mapped to the scroll buttons.
            This way Android recognizes these buttons even when the screen is off. */
         case KEYCODE_MEDIA_PLAY:
             return BUTTON_SCROLL_BACK;
@@ -109,19 +112,17 @@ unsigned dpad_to_button(int keyboard_key)
          * doing otherwise will cause action.c to lock up waiting for
          * a release (because android sends press/unpress to us too quickly
          */
-        
-        /*
+#ifndef INNIOASIS_Y1
         case KEYCODE_DPAD_UP:
-            return BUTTON_DPAD_UP;
+            return BUTTON_DPAD_UP|BUTTON_REL;
         case KEYCODE_DPAD_DOWN:
-            return BUTTON_DPAD_DOWN;
+            return BUTTON_DPAD_DOWN|BUTTON_REL;
         case KEYCODE_DPAD_LEFT:
-            return BUTTON_DPAD_LEFT;
+            return BUTTON_DPAD_LEFT|BUTTON_REL;
         case KEYCODE_DPAD_RIGHT:
-            return BUTTON_DPAD_RIGHT;
-        */
+            return BUTTON_DPAD_RIGHT|BUTTON_REL;
+#endif
         default:
             return BUTTON_NONE;
     }
 }
-    

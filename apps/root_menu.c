@@ -190,7 +190,7 @@ static int browser(void* param)
                     /* Maybe just needs to reboot due to delayed commit */
                     if (stat->commit_delayed)
                     {
-                                splash(HZ, ID2P(LANG_PLEASE_REBOOT));
+                        splash(HZ*2, ID2P(LANG_PLEASE_REBOOT));
                         break;
                     }
 
@@ -850,7 +850,7 @@ static int load_plugin_screen(char *key)
 
 static void ignore_back_button_stub(bool ignore)
 {
-#if (defined(PLATFORM_ANDROID) || defined(INNIOASIS_Y1))
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID) || defined(INNIOASIS_Y1)
     /* BACK button to be handled by Android instead of rockbox */
     android_ignore_back_button(ignore);
 #else

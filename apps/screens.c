@@ -340,13 +340,16 @@ bool set_time_screen(const char* title, struct tm *tm, bool set_date)
                 *valptr = clamp_value_wrap(--(*valptr), max, min);
                 say_time(cursorpos, tm);
                 break;
+
             case ACTION_STD_OK:
                 done = true;
                 break;
+
             case ACTION_STD_CANCEL:
                 done = true;
                 tm->tm_year = -1;
                 break;
+
             default:
                 if (default_event_handler(button) == SYS_USB_CONNECTED)
                     done = usb = true;

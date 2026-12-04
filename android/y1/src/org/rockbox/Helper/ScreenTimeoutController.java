@@ -1,3 +1,23 @@
+/***************************************************************************
+ *             __________               __   ___.
+ *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
+ *   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
+ *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
+ *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
+ *                     \/            \/     \/    \/            \/
+ *
+ * Copyright (C) 2026 The Rockbox contributors
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+ * KIND, either express or implied.
+ *
+ ****************************************************************************/
+
 package org.rockbox.Helper;
 
 import android.app.Activity;
@@ -11,7 +31,7 @@ import org.rockbox.Helper.Logger;
  * Controls the system screen timeout setting
  */
 public class ScreenTimeoutController {
-    
+
     /**
      * Set screen timeout to a specific value in seconds
      * @param timeoutSeconds Screen timeout in seconds (0=never, -1=system default)
@@ -47,10 +67,10 @@ public class ScreenTimeoutController {
             Logger.d("Failed to set screen timeout: " + e.getMessage());
             return -1;
         }
-        
+
         return -1; // Failed to get service or activity
     }
-    
+
     /**
      * Get current screen timeout in seconds
      * @return Current screen timeout in seconds (0=never, -1=system default)
@@ -63,7 +83,7 @@ public class ScreenTimeoutController {
                 if (activity != null) {
                     ContentResolver resolver = activity.getContentResolver();
                     int timeoutMs = Settings.System.getInt(resolver, Settings.System.SCREEN_OFF_TIMEOUT, 30000);
-                    
+
                     if (timeoutMs == Integer.MAX_VALUE) {
                         return 0; // Never timeout
                     } else if (timeoutMs == 30000) {
@@ -76,8 +96,8 @@ public class ScreenTimeoutController {
         } catch (Exception e) {
             Logger.d("Failed to get screen timeout: " + e.getMessage());
         }
-        
+
         // Fallback to system default
         return -1;
     }
-} 
+}

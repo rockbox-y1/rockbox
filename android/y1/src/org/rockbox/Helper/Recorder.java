@@ -1,3 +1,23 @@
+/***************************************************************************
+ *             __________               __   ___.
+ *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
+ *   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
+ *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
+ *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
+ *                     \/            \/     \/    \/            \/
+ *
+ * Copyright (C) 2026 The Rockbox contributors
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
+ * KIND, either express or implied.
+ *
+ ****************************************************************************/
+
 package org.rockbox.Helper;
 
 import android.media.AudioFormat;
@@ -46,8 +66,9 @@ public class Recorder {
         captureThread = new Thread(new Runnable() {
             public void run() {
                 byte[] buf = new byte[4096];
-                while (capturing) {
-                    int n = audioRecord.read(buf, 0, buf.length);
+                AudioRecord rec = audioRecord;
+                while (capturing && rec != null) {
+                    int n = rec.read(buf, 0, buf.length);
                     if (n <= 0)
                         continue;
                     int off = 0;
@@ -67,12 +88,25 @@ public class Recorder {
 
     public static synchronized void stop() {
         capturing = false;
-        if (audioRecord != null) {
+        AudioRecord record = audioRecord;
+        audioRecord = null;
+        if (record != null) {
             try {
-                audioRecord.stop();
+                record.stop(); /* unblocks a pending read() in the capture thread */
             } catch (IllegalStateException e) { }
-            audioRecord.release();
-            audioRecord = null;
         }
+        /* join the capture thread so it cannot touch the AudioRecord
+         * (or fire nativeRecordData) after stop() returns */
+        Thread thread = captureThread;
+        captureThread = null;
+        if (thread != null && thread != Thread.currentThread()) {
+            try {
+                thread.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (record != null)
+            record.release();
     }
 }

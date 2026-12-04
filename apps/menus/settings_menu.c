@@ -299,7 +299,7 @@ static int dircache_callback(int action,
             if (global_settings.dircache)
             {
                 if (dircache_enable() < 0)
-                    splash(HZ, ID2P(LANG_PLEASE_REBOOT));
+                    splash(HZ*2, ID2P(LANG_PLEASE_REBOOT));
             }
             else
             {
@@ -346,8 +346,7 @@ MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
            &keyclick, &keyclick_hardware, &keyclick_repeats);
 #else
 MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
-           &keyclick, &keyclick_repeats
-        );
+           &keyclick, &keyclick_repeats);
 #endif
 
 #if CONFIG_CHARGING

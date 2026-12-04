@@ -98,7 +98,7 @@ gui/scrollbar.c
 gui/splash.c
 gui/statusbar.c
 gui/statusbar-skinned.c
-#if (CONFIG_PLATFORM&PLATFORM_ANDROID)||defined(INNIOASIS_Y1)
+#if (CONFIG_PLATFORM&PLATFORM_ANDROID)
 hosted/android/yesno.c
 hosted/android/notification.c
 #else
@@ -122,7 +122,7 @@ gui/backdrop.c
 
 recorder/bmp.c
 recorder/icons.c
-#if (CONFIG_PLATFORM&PLATFORM_ANDROID)||defined(INNIOASIS_Y1)
+#if (CONFIG_PLATFORM&PLATFORM_ANDROID)
 hosted/android/keyboard.c
 #elif defined(N3DS)
 hosted/3ds/keyboard.c

@@ -85,10 +85,12 @@ static size_t get_directory(char* dirbuf, size_t dirbuf_sz)
     const char *replaced_path = handle_special_dirs(pl_dir, 0, dirbuf, dirbuf_sz);
     if (replaced_path != dirbuf)
     {
-        /* If handle_special_dirs didn't use our buffer, copy the result */
-        strlcpy(dirbuf, replaced_path, dirbuf_sz);
+        /* If handle_special_dirs didn't use our buffer, copy the result.
+         * strlcpy() returns the source length, so a result >= dirbuf_sz
+         * signals truncation to the caller, same as path_append() */
+        return strlcpy(dirbuf, replaced_path, dirbuf_sz);
     }
-    
+
     return strlen(dirbuf);
 #else
     return path_append(dirbuf, pl_dir, PA_SEP_SOFT, dirbuf_sz);

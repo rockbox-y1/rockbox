@@ -25,7 +25,7 @@ case $OS in
     NDK_URL=$(find_url $NDK_DOWNLOAD_URL $NDK_DOWNLOAD_KEYWORD linux)
     ANDROID=cmdline-tools/latest/bin/sdkmanager
     ;;
-    
+
     Darwin)
     SDK_URL=$(find_url $SDK_DOWNLOAD_URL $SDK_DOWNLOAD_KEYWORD mac)
     NDK_URL=$(find_url $NDK_DOWNLOAD_URL $NDK_DOWNLOAD_KEYWORD darwin)

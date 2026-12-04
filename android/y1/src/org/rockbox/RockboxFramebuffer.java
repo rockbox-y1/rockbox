@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -45,7 +44,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-public class RockboxFramebuffer extends SurfaceView 
+public class RockboxFramebuffer extends SurfaceView
                                  implements SurfaceHolder.Callback
 {
     private final DisplayMetrics metrics;
@@ -159,16 +158,7 @@ public class RockboxFramebuffer extends SurfaceView
         }
     }
 
-    public static void shutdown() {
-        try {
-            RockboxService.getInstance().shutdownDevice(0);
-            Log.d("RockboxButton", "Shutdown device...");
-        } catch (Exception e) {
-            Log.e("RockboxButton", "Shutdown failed: " + e.getMessage());
-        }
-    }
-
-    /* first stage init; needs to run from a thread that has a Looper 
+    /* first stage init; needs to run from a thread that has a Looper
      * setup stuff that needs a Context */
     public RockboxFramebuffer(Context c)
     {
@@ -194,7 +184,7 @@ public class RockboxFramebuffer extends SurfaceView
             }
         }
 
-        SurfaceHolder holder = getHolder();                            
+        SurfaceHolder holder = getHolder();
         Canvas c = holder.lockCanvas();
         if (c == null) {
             Log.w("RockboxFramebuffer", "update: lockCanvas returned null");
@@ -211,7 +201,7 @@ public class RockboxFramebuffer extends SurfaceView
         /* last drawing (used by watchdog) */
         lastUpdateTime = System.currentTimeMillis();
     }
-    
+
     private void update(ByteBuffer framebuffer, Rect dirty)
     {
         /* Check if surface is ready before attempting to draw */
@@ -221,7 +211,7 @@ public class RockboxFramebuffer extends SurfaceView
             }
         }
 
-        SurfaceHolder holder = getHolder();                            
+        SurfaceHolder holder = getHolder();
         Canvas c = holder.lockCanvas(dirty);
 
         if (c == null) {
@@ -242,7 +232,7 @@ public class RockboxFramebuffer extends SurfaceView
     }
 
     public boolean onTouchEvent(MotionEvent me)
-    {        
+    {
         int x = (int) me.getX();
         int y = (int) me.getY();
 
@@ -263,11 +253,11 @@ public class RockboxFramebuffer extends SurfaceView
 
     public boolean onKeyDown(final int keyCode, KeyEvent event) {
         long currentTime = System.currentTimeMillis();
-        
+
         if (event.getRepeatCount() > 0) {
             return handleKeyRepeat(keyCode);
         } else {
-            if ((keyCode == SCROLL_BACK_KEYCODE || keyCode == SCROLL_FWD_KEYCODE) && 
+            if ((keyCode == SCROLL_BACK_KEYCODE || keyCode == SCROLL_FWD_KEYCODE) &&
                 (currentTime - lastScrollPressTime <= SCROLL_REPEAT_THRESHOLD_MS)){
                 lastScrollPressTime = currentTime;
 
@@ -326,12 +316,12 @@ public class RockboxFramebuffer extends SurfaceView
     public native static void triggerVibrationNative(int baseDuration, int boostDuration, boolean immediate);
 
     public native void surfaceCreated(SurfaceHolder holder);
-    
+
     /* Add native method to force a full redraw from native code */
     public native void forceFullRedraw();
-      
-    /* Add native method to get virtual framebuffer dimensions */
-    public native void getVirtualFramebufferDimensions(int[] dimensions);
+
+    /* native part of surfaceDestroyed (display_on=false, global ref cleanup) */
+    private native void surfaceDestroyedNative(SurfaceHolder holder);
 
     /* Trigger vibration for button feedback */
     public static void triggerVibration(Context context, int baseDuration, int boostDuration, boolean immediate) {
@@ -382,7 +372,7 @@ public class RockboxFramebuffer extends SurfaceView
             btm.recycle();
         }
         btm = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
-        
+
         /* mark surface as ready for drawing */
         synchronized (surfaceLock) {
             surfaceReady = true;
@@ -416,6 +406,9 @@ public class RockboxFramebuffer extends SurfaceView
             btm.recycle();
             btm = null;
         }
+
+        /* let native code mark the display as off and release its global refs */
+        surfaceDestroyedNative(holder);
     }
 
 }

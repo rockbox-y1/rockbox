@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Jonathan Gordon
  *
@@ -41,7 +40,7 @@ public class RockboxYesno
         public void onClick(DialogInterface dialog, int which)
         {
             MediaButtonReceiver.setDpadMode(0);
-            
+
             result = (which == DialogInterface.BUTTON_POSITIVE);
         }
 
@@ -56,11 +55,16 @@ public class RockboxYesno
             put_result(result);
         }
     }
-    
+
     private void yesno_display(final String text, final String yes, final String no)
     {
         final Activity c = RockboxService.getInstance().getActivity();
-        
+        if (c == null) {
+            /* no activity to show the dialog on, so just return false */
+            put_result(false);
+            return;
+        }
+
         MediaButtonReceiver.setDpadMode(0);
         c.runOnUiThread(new Runnable() {
             public void run()
@@ -82,6 +86,6 @@ public class RockboxYesno
     {
         return RockboxService.getInstance().getActivity() != null;
     }
-    
+
     private native void put_result(boolean result);
 }

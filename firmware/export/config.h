@@ -97,8 +97,8 @@
 #define IPOD_REMOTE_TUNER   0x40 /* Apple */
 #define RDA5802    0x80 /* RDA Microelectronics */
 #define STFM1000   0x100 /* Sigmatel */
-#define ANDROID_FM  0x200 /* hosted Android, via /dev/fm ioctls (e.g. MT6572) */
-#define LV24230LP  0x400 /* Sanyo */
+#define LV24230LP  0x200 /* Sanyo */
+#define ANDROID_FM  0x400 /* hosted Android, via /dev/fm ioctls (e.g. MT6572) */
 
 /* CONFIG_CPU */
 #define MCF5249      5249
@@ -208,8 +208,8 @@
 #define HIBY_R3PROII_PAD   79
 #define HIDIZS_AP80MAX_PAD 80
 #define PSP_PAD            81
-#define INNIOASIS_Y1_PAD   82
-#define IRIVER_E150_PAD    83
+#define IRIVER_E150_PAD    82
+#define INNIOASIS_Y1_PAD   83
 
 /* CONFIG_REMOTE_KEYPAD */
 #define H100_REMOTE   1

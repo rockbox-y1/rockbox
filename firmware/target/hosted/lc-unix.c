@@ -37,7 +37,9 @@ void *lc_open(const char *filename, unsigned char *buf, size_t buf_size)
 #if (CONFIG_PLATFORM & PLATFORM_ANDROID)
     if (handle == NULL)
     {
-        /* Depending on how Rockbox is installed (system app or user app), the libraries might be installed at different locations. If the fetch with the full path fails, use normal dlopen */
+        /* Depending on how Rockbox is installed (system app or user app),
+         * the libraries might be installed at different locations. If the
+         * fetch with the full path fails, use normal dlopen */
         const char *soname = strrchr(fpath, '/');
         soname = (soname != NULL) ? soname + 1 : fpath;
         if (soname != fpath)

@@ -27,6 +27,9 @@
 #include "system.h"
 #include "power.h"
 #include "button.h"
+#ifdef INNIOASIS_Y1
+#include "shutdown-innioasis.h"
+#endif
 
 
 /* global fields for use with various JNI calls */
@@ -60,6 +63,9 @@ void system_reboot(void)
 static jmp_buf poweroff_buf;
 void power_off(void)
 {
+#ifdef INNIOASIS_Y1
+    android_shutdown_device(0);
+#endif
     longjmp(poweroff_buf, 1);
 }
 
@@ -94,8 +100,16 @@ JNI_OnLoad(JavaVM *vm, void* reserved)
 
 JNIEnv* getJavaEnvironment(void)
 {
-    JNIEnv* env;
-    (*vm_ptr)->GetEnv(vm_ptr, (void**) &env, JNI_VERSION_1_2);
+    JNIEnv* env = NULL;
+    if (vm_ptr == NULL)
+        return NULL;
+    if ((*vm_ptr)->GetEnv(vm_ptr, (void**) &env, JNI_VERSION_1_2) == JNI_EDETACHED)
+    {
+        /* rockbox-created threads (e.g. the audio thread) are not attached
+         * to the VM, so attach on first use to avoid corruptions */
+        if ((*vm_ptr)->AttachCurrentThread(vm_ptr, &env, NULL) != JNI_OK)
+            return NULL;
+    }
     return env;
 }
 
@@ -115,8 +129,19 @@ Java_org_rockbox_RockboxService_main(JNIEnv *env, jobject this)
     {
         env_ptr = env;
 
+#ifdef INNIOASIS_Y1
+        /* the Y1 uses these from several threads (e.g. key events on the UI
+         * thread), so they must be global refs */
+        RockboxService_instance = (*env)->NewGlobalRef(env, this);
+        {
+            jclass service_class = (*env)->GetObjectClass(env, this);
+            RockboxService_class = (*env)->NewGlobalRef(env, service_class);
+            (*env)->DeleteLocalRef(env, service_class);
+        }
+#else
         RockboxService_instance = this;
         RockboxService_class = (*env)->GetObjectClass(env, this);
+#endif
 
         main();
     }

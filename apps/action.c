@@ -55,6 +55,10 @@
 /*#define LOGF_ENABLE*/
 #include "logf.h"
 
+#ifdef INNIOASIS_Y1
+#include "powermgmt.h" /* sys_poweroff() */
+#endif
+
 #define REPEAT_WINDOW_TICKS HZ/4
 #define ACTION_FILTER_TICKS HZ/2 /* timeout between filtered actions SL/BL */
 
@@ -1145,7 +1149,7 @@ static int get_action_worker(action_last_t *last, action_cur_t *cur)
     }
     else if (cur->action == ACTION_SHUTDOWN)
     {
-        y1_shutdown();
+        sys_poweroff();
         cur->action = ACTION_NONE;
     }
 #endif

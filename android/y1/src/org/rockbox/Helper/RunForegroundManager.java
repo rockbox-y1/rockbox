@@ -65,23 +65,23 @@ public class RunForegroundManager
         mServiceHandler = new Handler(service.getMainLooper());
     }
 
-    public void startForeground() 
+    public void startForeground()
     {
-        /* 
+        /*
          * Send the notification.
-         * We use a layout id because it is a unique number.  
+         * We use a layout id because it is a unique number.
          * We use it later to cancel.
          */
         mNM.notify(R.string.notification, mNotification);
         /*
          * this call makes the service run as foreground, which
-         * provides enough cpu time to do music decoding in the 
+         * provides enough cpu time to do music decoding in the
          * background
          */
         api.startForeground();
     }
 
-    public void stopForeground() 
+    public void stopForeground()
     {
         /* Note to cancel BEFORE changing the
          * foreground state, since we could be killed at that point.
@@ -137,12 +137,12 @@ public class RunForegroundManager
                 mWidgetUpdate.putExtra("album", album);
                 mWidgetUpdate.putExtra("albumart", albumart);
                 mCurrentService.sendBroadcast(mWidgetUpdate);
-                
+
                 /* notify in this runnable to make sure the notification
                  * has the correct albumart */
-                mNM.notify(R.string.notification, mNotification); 
+                mNM.notify(R.string.notification, mNotification);
             }
-        });       
+        });
     }
 
     public void resendUpdateNotification()
@@ -158,13 +158,13 @@ public class RunForegroundManager
         mCurrentService.sendBroadcast(widgetUpdate);
     }
 
-    private interface IRunForeground 
+    private interface IRunForeground
     {
         void startForeground();
         void stopForeground();
     }
 
-    private class NewForegroundApi implements IRunForeground 
+    private class NewForegroundApi implements IRunForeground
     {
         int id;
         Notification mNotification;
@@ -184,11 +184,11 @@ public class RunForegroundManager
             mCurrentService.stopForeground(true);
         }
     }
-    
+
     private class OldForegroundApi implements IRunForeground
     {
-        /* 
-         * Get the new API through reflection because it's unavailable 
+        /*
+         * Get the new API through reflection because it's unavailable
          * in honeycomb
          */
         private Method mSetForeground;
@@ -215,6 +215,6 @@ public class RunForegroundManager
             } catch (Exception e) {
                 Logger.e("stopForeground compat error: " + e.getMessage());
             }
-        }        
+        }
     }
 }

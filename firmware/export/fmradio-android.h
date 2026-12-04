@@ -35,12 +35,4 @@ int y1_fmradio_get(int setting);
 bool y1_fmradio_airplane_mode_on(void);
 void y1_fmradio_set_airplane_mode(bool on);
 
-/* debug menu info */
-struct y1_fmradio_dbg_info {
-    unsigned chip_id;
-    int rssi;
-    bool powered;
-};
-void y1_fmradio_dbg_info(struct y1_fmradio_dbg_info *nfo);
-
 #endif /* FMRADIO_ANDROID_H */

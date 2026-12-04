@@ -133,7 +133,7 @@ static void fm_set_audio_path(bool enable)
         (*env)->ExceptionClear(env);
 }
 
-/* FM radio doens't work in airplane mode, check first, change if needed */
+/* FM radio doesn't work in airplane mode, check first, change if needed */
 bool y1_fmradio_airplane_mode_on(void)
 {
     if (fm_jclass == NULL || fm_airplane_mode_on_method == NULL)
@@ -392,7 +392,8 @@ int y1_fmradio_get(int setting)
             break;
 
         case RADIO_STEREO:
-            /* the driver does not report stereo reception, let's just assume stereo whenever we are tuned */
+            /* the driver does not report stereo reception, let's just assume
+             * stereo whenever we are tuned */
             val = (fm_get_rssi() >= Y1_TUNED_RSSI_DBM) ? 1 : 0;
             break;
 
@@ -417,21 +418,6 @@ int y1_fmradio_get(int setting)
     mutex_unlock(&fmr_mutex);
 
     return val;
-}
-
-void y1_fmradio_dbg_info(struct y1_fmradio_dbg_info *nfo)
-{
-    memset(nfo, 0, sizeof(*nfo));
-    mutex_lock(&fmr_mutex);
-    nfo->powered = fm_powered;
-    if (fm_powered)
-    {
-        uint16_t chip_id = 0;
-        if (fm_open() && ioctl(fm_fd, FM_IOC_GETCHIPID, &chip_id) == 0)
-            nfo->chip_id = chip_id;
-        nfo->rssi = fm_get_rssi();
-    }
-    mutex_unlock(&fmr_mutex);
 }
 
 #endif /* INNIOASIS_Y1 && CONFIG_TUNER */

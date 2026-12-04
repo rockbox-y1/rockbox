@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Jonathan Gordon
  *
@@ -38,7 +37,12 @@ public class RockboxKeyboardInput
     public void kbd_input(final String text, final String ok, final String cancel)
     {
         final Activity c = RockboxService.getInstance().getActivity();
-        MediaButtonReceiver.setDpadMode(2);
+        if (c == null) {
+            /* no activity to show the dialog on */
+            put_result(false, "");
+            return;
+        }
+        MediaButtonReceiver.setDpadMode(1);
 
         c.runOnUiThread(new Runnable() {
             public void run()
@@ -76,7 +80,7 @@ public class RockboxKeyboardInput
                         MediaButtonReceiver.setDpadMode(0);
                     }
                 });
-                
+
                 dialog.show();
 
                 new Thread(new Runnable() {

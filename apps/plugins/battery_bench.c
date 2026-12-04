@@ -276,6 +276,7 @@ struct battery_tables_t {
 #endif
 
 #if defined(HAVE_TOUCHSCREEN)
+
 #ifndef BATTERY_ON
 #define BATTERY_ON       BUTTON_CENTER
 #endif

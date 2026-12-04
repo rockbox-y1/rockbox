@@ -1,4 +1,4 @@
-#if !defined(HAVE_TOUCHSCREEN) || defined(DX50) || defined(DX90) || defined(HIBY_R3PROII) || defined(HIBY_R1) || defined(HIDIZS_AP80MAX) || defined(PLATFORM_INNIOASIS_Y1)
+#if !defined(HAVE_TOUCHSCREEN) || defined(DX50) || defined(DX90) || defined(HIBY_R3PROII) || defined(HIBY_R1) || defined(HIDIZS_AP80MAX) || defined(INNIOASIS_Y1)
 /* This is for devices having a keypad, running RockBox as an application */
 #include "SUBDIRS"
 
@@ -18,7 +18,7 @@ reversi
 #ifdef HAVE_TAGCACHE
 pictureflow
 tagcache
-#ifdef PLATFORM_INNIOASIS_Y1
+#ifdef INNIOASIS_Y1
 imageviewer
 doom
 #endif
@@ -29,7 +29,7 @@ doom
 mikmod
 #endif
 
-#ifdef PLATFORM_INNIOASIS_Y1
+#ifdef INNIOASIS_Y1
 shortcuts
 text_viewer
 #endif

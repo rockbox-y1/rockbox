@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -87,13 +86,13 @@ public class RockboxService extends Service
     private RunForegroundManager mFgRunner;
     private MediaButtonReceiver mMediaButtonReceiver;
     private ResultReceiver mResultReceiver;
-    
+
     /* Regular checks */
     private long mLastRestartTime = 0; // Timestamp of last restart attempt
     private static final long RESTART_COOLDOWN_MS = 500; // Minimum 1 seconds between restarts
     private PowerManager pm;
     private PowerManager.WakeLock wakeLock;
-    /* possible result values for intent handling */ 
+    /* possible result values for intent handling */
     public static final int RESULT_INVOKING_MAIN = 0;
     public static final int RESULT_LIB_LOAD_PROGRESS = 1;
     public static final int RESULT_SERVICE_RUNNING = 3;
@@ -125,6 +124,13 @@ public class RockboxService extends Service
         return instance;
     }
 
+    /* used by BatteryMonitor to keep reading battery state while the screen
+     * is off but a wakelock is held (idle poweroff/sleep timer armed) */
+    public static boolean isWakeLockHeld()
+    {
+        return instance != null && instance.wakeLock != null && instance.wakeLock.isHeld();
+    }
+
     public boolean isRockboxRunning()
     {
         return rockbox_running;
@@ -138,7 +144,7 @@ public class RockboxService extends Service
     {
         mCurrentActivity = a;
     }
-    
+
     private void putResult(int resultCode)
     {
         putResult(resultCode, null);
@@ -203,25 +209,28 @@ public class RockboxService extends Service
 
     private void startService()
     {
-        while (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
-            try {
-                Log.d("RockboxService", "SD not ready yet, postponing start.");
-                Thread.sleep(100); // wait a little bit before checkign again if the SD is mounted
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-            }
-        }
         final Object lock = new Object();
         Thread rb = new Thread(new Runnable()
         {
             public void run()
             {
+                /* wait for the SD card in the worker thread, otherwise Android
+                 * might complain about Rockbox being unresponsive */
+                while (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
+                    try {
+                        Log.d("RockboxService", "SD not ready yet, postponing start.");
+                        Thread.sleep(100); // wait a little bit before checking again if the SD is mounted
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
                 final int BUFFER = 8*1024;
                 String rockboxDirPath = "/data/data/org.rockbox/app_rockbox";
                 String rockboxCreditsPath = "/sdcard/.rockbox/rocks/viewers";
                 String rockboxSdDirPath = "/sdcard/.rockbox/";
 
-                /* the following block unzips libmisc.so, which contains the files 
+                /* the following block unzips libmisc.so, which contains the files
                  * we ship, such as themes. It's needed to put it into a .so file
                  * because there's no other way to ship files and have access
                  * to them from native code
@@ -260,9 +269,17 @@ public class RockboxService extends Service
                 synchronized (lock) {
                     Bundle bdata = new Bundle();
                     bdata.putBoolean("unzip", doExtract);
-                    LibLoader.loadRockboxLibrary(RockboxService.this);
-                    putResult(RESULT_LIB_LOADED, bdata);
-                    lock.notify();
+                    try {
+                        LibLoader.loadRockboxLibrary(RockboxService.this);
+                        putResult(RESULT_LIB_LOADED, bdata);
+                    } catch (UnsatisfiedLinkError e) {
+                        Log.e("RockboxService", "Failed to load librockbox.so: " + e.getMessage());
+                        putResult(RESULT_ERROR_OCCURED, null);
+                    } finally {
+                        /* always wake the waiting activity (even on failure)
+                         * otherwise its progress dialog never goes away */
+                        lock.notify();
+                    }
                 }
 
                 if (doExtract)
@@ -422,14 +439,14 @@ public class RockboxService extends Service
         mMediaButtonReceiver = null;
         /* Make sure our notification is gone. */
         stopForeground();
-        
+
         instance = null;
         rockbox_running = false;
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
         }
         System.runFinalization();
-        /* exit() seems unclean but is needed in order to get the .so file garbage 
+        /* exit() seems unclean but is needed in order to get the .so file garbage
          * collected, otherwise Android caches this Service and librockbox.so
          * The library must be reloaded to zero the bss and reset data
          * segment */
@@ -491,16 +508,42 @@ public class RockboxService extends Service
         return screenTimeoutController.getScreenTimeout();
     }
 
+    private void requestShutdown() {
+        try {
+            Log.d("RockboxService", "Attempting device shutdown...");
+            PowerManager pwr = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pwr != null && !pwr.isScreenOn()) {
+                /* Android wants the display to be on for a shutdown intent.
+                 * Wake the display so a timed poweroff with the screen off
+                 * actually works */
+                pwr.wakeUp(SystemClock.uptimeMillis());
+            }
+            Intent intent = new Intent("android.intent.action.ACTION_REQUEST_SHUTDOWN");
+            intent.putExtra("android.intent.extra.KEY_CONFIRM", false);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            sendBroadcast(intent);
+        } catch (Exception e) {
+            Log.e("RockboxService", "Failed to shutdown device: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
     public void shutdownDevice(int show) {
         final int showDialog = show;
         final Activity activity = getActivity();
+        if (showDialog == 0 || activity == null) {
+            /* shutdown without confirmation dialog (idle poweroff etc.) */
+            requestShutdown();
+            return;
+        }
 
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 if (showDialog == 1){
-                    Log.d("RockboxService", "set dpad mode: 2");
-                    prefs.edit().putInt("dpad_mode", 2).apply();
+                    Log.d("RockboxService", "set dpad mode: 1");
+                    prefs.edit().putInt("dpad_mode", 1).apply();
                     AlertDialog.Builder builder = new AlertDialog.Builder(activity)
                         .setTitle("Shutdown Device")
                         .setMessage("Are you sure you want to shut down the device?")
@@ -508,23 +551,7 @@ public class RockboxService extends Service
                             @Override
                             public void onClick(DialogInterface dialog, int which) {
                                 // Run shutdown in background thread
-                                new Thread(new Runnable() {
-                                    public void run() {
-                                        Log.d("RockboxService", "set dpad mode: 0");
-                                        prefs.edit().putInt("dpad_mode", 0).apply();
-                                        try {
-                                            Log.d("RockboxService", "Attempting device shutdown...");
-                                            java.lang.Process proc = Runtime.getRuntime().exec(new String[]{"input", "keyevent", "KEYCODE_MEDIA_STOP"});
-                                            Intent intent = new Intent("android.intent.action.ACTION_REQUEST_SHUTDOWN");
-                                            intent.putExtra("android.intent.extra.KEY_CONFIRM", false);
-                                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                            startActivity(intent);
-                                        } catch (Exception e) {
-                                            Log.e("RockboxService", "Failed to shutdown device: " + e.getMessage());
-                                            e.printStackTrace();
-                                        }
-                                    }
-                                }).start();
+                                requestShutdown();
                             }
                         })
                         .setNegativeButton("No", null);
@@ -539,55 +566,8 @@ public class RockboxService extends Service
 
                     dialog.show();
                 } else {
-                    try {
-                        Log.d("RockboxService", "Attempting device shutdown...");
-                        java.lang.Process proc = Runtime.getRuntime().exec(new String[]{"input", "keyevent", "KEYCODE_MEDIA_STOP"});
-                        Intent intent = new Intent("android.intent.action.ACTION_REQUEST_SHUTDOWN");
-                        intent.putExtra("android.intent.extra.KEY_CONFIRM", false);
-                        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(intent);
-                    } catch (Exception e) {
-                        Log.e("RockboxService", "Failed to shutdown device: " + e.getMessage());
-                        e.printStackTrace();
-                    }
+                    requestShutdown();
                 }
-            }
-        });
-    }
-
-    public void switchFirmware() {
-        final Activity activity = getActivity();
-        activity.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                new AlertDialog.Builder(activity)
-                    .setMessage(Html.fromHtml("<br><b>Are you sure you want to switch</b>" +
-                                "<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>to the stock firmware?</b>" +
-                                "<br>" +
-                                "<br><b>&nbsp;&nbsp;&nbsp;&nbsp;To switch back to Rockbox</b>" +
-                                "<br><b>Go to Settings -> Back to Rockbox</b>"))
-                    .setPositiveButton("Yes", new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            // Run in background thread
-                            new Thread(new Runnable() {
-                                public void run() {
-                                    try {
-                                        Log.d("RockboxService", "Switching to stock firmware...");
-                                        java.lang.Process proc = Runtime.getRuntime().exec(new String[]{"input", "keyevent", "KEYCODE_MEDIA_STOP"});
-                                        proc.waitFor();
-                                        proc = Runtime.getRuntime().exec(new String[]{"su", "-c", "sh", "/data/data/switch-to-stock.sh"});
-                                        proc.waitFor();
-                                    } catch (Exception e) {
-                                        Log.e("RockboxService", "Failed to switch to stock firmware: " + e.getMessage());
-                                        e.printStackTrace();
-                                    }
-                                }
-                            }).start();
-                        }
-                    })
-                    .setNegativeButton("No", null)
-                    .show();
             }
         });
     }
@@ -616,42 +596,6 @@ public class RockboxService extends Service
                                     }
                                 }
                             }
-                        }
-                    })
-                    .setNegativeButton("No", null)
-                    .show();
-            }
-        });
-    }
-
-    public void updateRockbox() {
-        final Activity activity = getActivity();
-        activity.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                new AlertDialog.Builder(activity)
-                    .setTitle("Firmware Update")
-                    .setMessage("Do you want to update the system? \n\nThe update will run in the background and restart the device automatically afterwards.")
-                    .setPositiveButton("Yes", new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            // Run in background thread
-                            new Thread(new Runnable() {
-                                public void run() {
-                                    try {
-                                        Log.d("RockboxService", "Attempting Rockbox Update...");
-                                        String[] cmdArray = new String[] {
-                                            "su", "-u", "root", "-c",
-                                            "nohup yes | sh /data/data/update/update.sh > /sdcard/.rockbox/update.log 2>&1 &"
-                                            };
-                                        java.lang.Process proc = Runtime.getRuntime().exec(cmdArray);
-                                        proc.waitFor();
-                                    } catch (Exception e) {
-                                        Log.e("RockboxService", "Failed to update Rockbox: " + e.getMessage());
-                                        e.printStackTrace();
-                                    }
-                                }
-                            }).start();
                         }
                     })
                     .setNegativeButton("No", null)

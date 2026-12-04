@@ -45,4 +45,3 @@
           android:text="@string/appwidget_configure_confirm"/>
 </LinearLayout>
 </ScrollView>
-

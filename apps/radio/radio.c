@@ -192,7 +192,7 @@ void radio_start(void)
     /* ensure the frequency is in range otherwise bad things happen --Bilgus */
     curr_freq = snap_freq_to_grid(global_status.last_frequency * fmr->freq_step + fmr->freq_min);
 
-#if (CONFIG_TUNER & ANDROID_FM & defined(INNIOASIS_Y1))
+#if (CONFIG_TUNER & ANDROID_FM) && defined(INNIOASIS_Y1)
     /* airplane mode disables wifi/bt/fm chip, ask to activate it */
     if (y1_fmradio_airplane_mode_on())
     {

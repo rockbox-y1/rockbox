@@ -31,7 +31,6 @@
 #include "pcm_sink.h"
 #include "audiohw.h"
 
-extern JNIEnv *env_ptr;
 
 /* infos about our pcm chunks */
 static const void *pcm_data_start;
@@ -160,7 +159,9 @@ static void sink_dma_start(const void *addr, size_t size)
     pcm_data_start = addr;
     pcm_data_size = size;
 
-    (*env_ptr)->CallVoidMethod(env_ptr,
+    JNIEnv *env = getJavaEnvironment();
+    if (env != NULL)
+        (*env)->CallVoidMethod(env,
                                RockboxPCM_instance,
                                play_pause_method,
                                0);
@@ -172,9 +173,10 @@ static void sink_dma_stop(void)
      * possibly called from nativeWrite(), i.e. another (host) thread
      * => need to discover the appropriate JNIEnv* */
     JNIEnv* env = getJavaEnvironment();
-    (*env)->CallVoidMethod(env,
-                           RockboxPCM_instance,
-                           stop_method);
+    if (env != NULL)
+        (*env)->CallVoidMethod(env,
+                               RockboxPCM_instance,
+                               stop_method);
 }
 
 static void sink_dma_init(void)
@@ -187,20 +189,27 @@ static void sink_dma_init(void)
      * Luckily we only reference the PCM object from here, so it's safe (and
      * clean) to allocate it here
      **/
-    JNIEnv e = *env_ptr;
-    /* get the class and its constructor */
-    RockboxPCM_class = e->FindClass(env_ptr, "org/rockbox/RockboxPCM");
-    jmethodID constructor = e->GetMethodID(env_ptr, RockboxPCM_class, "<init>", "()V");
+    JNIEnv *env = getJavaEnvironment();
+    if (env == NULL)
+        return;
+    /* get the class and its constructor (keep global refs because the
+     * instance is also used from the audio thread) */
+    jclass cls = (*env)->FindClass(env, "org/rockbox/RockboxPCM");
+    RockboxPCM_class = (*env)->NewGlobalRef(env, cls);
+    (*env)->DeleteLocalRef(env, cls);
+    jmethodID constructor = (*env)->GetMethodID(env, RockboxPCM_class, "<init>", "()V");
     /* instance = new RockboxPCM() */
-    RockboxPCM_instance = e->NewObject(env_ptr, RockboxPCM_class, constructor);
+    jobject inst = (*env)->NewObject(env, RockboxPCM_class, constructor);
+    RockboxPCM_instance = (*env)->NewGlobalRef(env, inst);
+    (*env)->DeleteLocalRef(env, inst);
     /* cache needed methods */
-    play_pause_method = e->GetMethodID(env_ptr, RockboxPCM_class, "play_pause", "(Z)V");
-    set_volume_method = e->GetMethodID(env_ptr, RockboxPCM_class, "set_volume", "(I)V");
+    play_pause_method = (*env)->GetMethodID(env, RockboxPCM_class, "play_pause", "(Z)V");
+    set_volume_method = (*env)->GetMethodID(env, RockboxPCM_class, "set_volume", "(I)V");
 #ifdef INNIOASIS_Y1
-    set_balance_method = e->GetMethodID(env_ptr, RockboxPCM_class, "set_balance", "(I)V");
+    set_balance_method = (*env)->GetMethodID(env, RockboxPCM_class, "set_balance", "(I)V");
 #endif
-    stop_method       = e->GetMethodID(env_ptr, RockboxPCM_class, "stop", "()V");
-    write_method      = e->GetMethodID(env_ptr, RockboxPCM_class, "write", "([BII)I");
+    stop_method       = (*env)->GetMethodID(env, RockboxPCM_class, "stop", "()V");
+    write_method      = (*env)->GetMethodID(env, RockboxPCM_class, "write", "([BII)I");
 }
 
 static void sink_dma_postinit(void)
@@ -209,13 +218,17 @@ static void sink_dma_postinit(void)
 
 void pcm_set_mixer_volume(int volume)
 {
-    (*env_ptr)->CallVoidMethod(env_ptr, RockboxPCM_instance, set_volume_method, volume);
+    JNIEnv *env = getJavaEnvironment();
+    if (env != NULL)
+        (*env)->CallVoidMethod(env, RockboxPCM_instance, set_volume_method, volume);
 }
 
 #ifdef INNIOASIS_Y1
 void pcm_set_balance(int balance)
 {
-    (*env_ptr)->CallVoidMethod(env_ptr, RockboxPCM_instance, set_balance_method, balance);
+    JNIEnv *env = getJavaEnvironment();
+    if (env != NULL)
+        (*env)->CallVoidMethod(env, RockboxPCM_instance, set_balance_method, balance);
 }
 #endif
 
@@ -223,9 +236,12 @@ void pcm_set_balance(int balance)
  * release audio resources */
 void pcm_shutdown(void)
 {
-    JNIEnv e = *env_ptr;
-    jmethodID release = e->GetMethodID(env_ptr, RockboxPCM_class, "release", "()V");
-    e->CallVoidMethod(env_ptr, RockboxPCM_instance, release);
+    JNIEnv *env = getJavaEnvironment();
+    if (env != NULL)
+    {
+        jmethodID release = (*env)->GetMethodID(env, RockboxPCM_class, "release", "()V");
+        (*env)->CallVoidMethod(env, RockboxPCM_instance, release);
+    }
     pthread_mutex_destroy(&audio_lock_mutex);
 }
 

@@ -30,8 +30,13 @@
 
 #ifndef __PCTOOL__
 /* open_plugin path lookup */
+#ifdef INNIOASIS_Y1
 #define OPEN_PLUGIN_DAT PLUGIN_DATA_DIR "/plugin.dat"
 #define OPEN_RBPLUGIN_DAT PLUGIN_DATA_DIR "/rb_plugins.dat"
+#else
+#define OPEN_PLUGIN_DAT PLUGIN_DIR "/plugin.dat"
+#define OPEN_RBPLUGIN_DAT PLUGIN_DIR "/rb_plugins.dat"
+#endif
 #define OPEN_PLUGIN_BUFSZ MAX_PATH
 #define OPEN_PLUGIN_NAMESZ 32
 #define OPEN_PLUGIN_CFGNAME "openplugin"

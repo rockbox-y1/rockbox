@@ -20,8 +20,12 @@
 #ifndef __ANDROID_CODEC_H
 #define __ANDROID_CODEC_H
 
-#if defined(HAVE_RECORDING) && defined(INNIOASIS_Y1)
-#define AUDIOHW_CAPS    (MONO_VOL_CAP | MIC_GAIN_CAP)
+#if defined(INNIOASIS_Y1)
+#if defined(HAVE_RECORDING)
+#define AUDIOHW_CAPS    (MONO_VOL_CAP | MIC_GAIN_CAP | BALANCE_CAP)
+#else
+#define AUDIOHW_CAPS    (MONO_VOL_CAP | BALANCE_CAP)
+#endif
 #else
 #define AUDIOHW_CAPS    (MONO_VOL_CAP)
 #endif

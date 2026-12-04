@@ -29,31 +29,32 @@ __pycache__
 /tools/release/output
 
 # android: java build system
-/android/bin
-/android/data
-/android/gen
-/android/libs
-/android/local.properties
+/android/*/bin
+/android/*/data
+/android/*/gen
+/android/*/libs
+/android/*/local.properties
+/android/*/build
 
 # android: our build system
-/android/autoconf.h
-/android/Makefile
-/android/make.dep
-/android/apps
-/android/bitmaps
-/android/pluginbitmaps
-/android/firmware
-/android/lang
-/android/lib
-/android/rockbox.*
-/android/rockbox-info.txt
-/android/sysfont.c
-/android/sysfont.h
-/android/version.h
-/android/credits.raw
+/android/*/autoconf.h
+/android/*/Makefile
+/android/*/make.dep
+/android/*/apps
+/android/*/bitmaps
+/android/*/pluginbitmaps
+/android/*/firmware
+/android/*/lang
+/android/*/lib
+/android/*/rockbox.*
+/android/*/rockbox-info.txt
+/android/*/sysfont.c
+/android/*/sysfont.h
+/android/*/version.h
+/android/*/credits.raw
 
 # android: eclipse stuff
-/android/.settings
+/android/*/.settings
 
 # buflib test code
 /firmware/test/buflib/test_main

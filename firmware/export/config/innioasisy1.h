@@ -44,11 +44,11 @@
  *
  * overriden by configure for application builds */
 #ifndef LCD_WIDTH
-#define LCD_WIDTH  360
+#define LCD_WIDTH  480
 #endif
 
 #ifndef LCD_HEIGHT
-#define LCD_HEIGHT 480
+#define LCD_HEIGHT 360
 #endif
 
 #define LCD_DEPTH  16
@@ -76,8 +76,6 @@
 #define AB_REPEAT_ENABLE
 #define ACTION_WPSAB_SINGLE ACTION_WPS_BROWSE
 
-#define AUDIOHW_HAVE_BALANCE
-
 #define HAVE_MULTIMEDIA_KEYS
 #define CONFIG_KEYPAD INNIOASIS_Y1_PAD
 #define HAVE_PITCHCONTROL
@@ -88,13 +86,12 @@
 /* define this if the host platform can change volume outside of rockbox */
 #define PLATFORM_HAS_VOLUME_CHANGE
 
-#define HAVE_SW_TONE_CONTROLS 
+#define HAVE_SW_TONE_CONTROLS
 
 #define HAVE_HEADPHONE_DETECTION
 
 /* FM radio via /dev/fm */
 #define CONFIG_TUNER ANDROID_FM
-/* playback only, no recording */
 #define HAVE_FMRADIO_IN
 #define INPUT_SRC_CAPS (SRC_CAP_FMRADIO | SRC_CAP_MIC)
 
@@ -122,5 +119,5 @@
 #define BOOTDIR "/.rockbox"
 
 /* No special storage */
-#define CONFIG_STORAGE STORAGE_HOSTFS
+#define CONFIG_STORAGE STORAGE(0, HOSTFS)
 #define HAVE_STORAGE_FLUSH

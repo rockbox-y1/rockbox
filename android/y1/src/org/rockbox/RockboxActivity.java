@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -26,6 +25,8 @@ import org.rockbox.Helper.MediaButtonReceiver;
 import android.app.Activity;
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.ResultReceiver;
@@ -33,22 +34,29 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Toast;
 import android.content.Context;
-import android.os.PowerManager;
 import android.util.Log;
 import android.app.ActivityManager;
 import java.util.List;
 
-public class RockboxActivity extends Activity 
+public class RockboxActivity extends Activity
 {
     /** Called when the activity is first created. */
     @Override
-    public void onCreate(Bundle savedInstanceState) 
+    public void onCreate(Bundle savedInstanceState)
     {
         LibLoader.loadRockboxLibrary(this);
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                              WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        /* show the splash immediately while the service starts up */
+        setContentView(R.layout.main);
+        /* Track the display state: PowerManager.isScreenOn() lags behind
+         * the actual screen-off transition, which then messes with the
+         * timer suspensions later */
+        IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        screenFilter.addAction(Intent.ACTION_SCREEN_OFF);
+        registerReceiver(screenStateReceiver, screenFilter);
         Intent intent = new Intent(this, RockboxService.class);
         intent.setAction(Intent.ACTION_MAIN);
         intent.putExtra("callback", new ResultReceiver(new Handler(getMainLooper())) {
@@ -119,9 +127,16 @@ public class RockboxActivity extends Activity
     public void onResume()
     {
         super.onResume();
-        RockboxFramebuffer fb = new RockboxFramebuffer(this);
-        setContentView(fb);
-        fb.requestFocus();
+        /* only attach a fresh framebuffer when rockbox is already running,
+         * during startup keep the splash layout until the service reports
+         * ready and attaches the framebuffer itself */
+        if (RockboxService.getInstance() != null
+            && RockboxService.getInstance().isRockboxRunning())
+        {
+            RockboxFramebuffer fb = new RockboxFramebuffer(this);
+            setContentView(fb);
+            fb.requestFocus();
+        }
         setVisible(true);
         setServiceActivity(true);
         /* only disable key lock if it wasn't active before the screen went off */
@@ -146,18 +161,19 @@ public class RockboxActivity extends Activity
         keyLockWasActive = isKeyLocked();
         keyLock(true);
     }
-    
+
     @Override
-    protected void onStop() 
+    protected void onStop()
     {
         super.onStop();
         setServiceActivity(false);
     }
-    
+
     @Override
-    protected void onDestroy() 
+    protected void onDestroy()
     {
         super.onDestroy();
+        unregisterReceiver(screenStateReceiver);
         setServiceActivity(false);
     }
 
@@ -165,26 +181,49 @@ public class RockboxActivity extends Activity
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
 
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        boolean screenOn = pm.isScreenOn();
         if (hasFocus) {
+            focusHandler.removeCallbacks(suspendCheck);
             MediaButtonReceiver.setDpadMode(0);
             autoPoweroffSuspend(false);
             RockboxFramebuffer.resetButtonState();
             Log.d("RockboxActivity", "back in Rockbox, disable dpad mode");
-        }
-        /* also check if the screen is on since the activity also loose focus if screen is off while in Rockbox */
-        else if (!hasFocus && screenOn) {
-            String foregroundPackage = getForegroundPackageName(this);
-            if (foregroundPackage.equals("com.mediatek.FMRadio")){
-                MediaButtonReceiver.setDpadMode(1); // fm specific remapping
-            } else {
-                MediaButtonReceiver.setDpadMode(2); // other menus
-            }
-            /* Suspend timers */
-            autoPoweroffSuspend(true);
+        } else {
+            /* Only suspend when the screen is on and the foreground app is
+             * not Rockbox. With the screen off, and in Rockbox the timers
+             * keep running (see suspendCheck) */
+            focusHandler.removeCallbacks(suspendCheck);
+            focusHandler.postDelayed(suspendCheck, 500);
         }
     }
+
+    /* get display state from ACTION_SCREEN_ON/OFF broadcasts */
+    private boolean screenOn = true;
+    private final BroadcastReceiver screenStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (Intent.ACTION_SCREEN_ON.equals(action))
+                screenOn = true;
+            else if (Intent.ACTION_SCREEN_OFF.equals(action))
+                screenOn = false;
+        }
+    };
+
+    private final Handler focusHandler = new Handler();
+    private final Runnable suspendCheck = new Runnable() {
+        public void run() {
+            if (hasWindowFocus())
+                return; /* back in Rockbox, timers run again */
+            if (!screenOn)
+                return; /* screen off: Rockbox is still in front, timers run */
+            String foregroundPackage = getForegroundPackageName(RockboxActivity.this);
+            if (foregroundPackage.equals(getPackageName()))
+                return; /* focus lost inside Rockbox (e.g. startup surface swap) */
+            MediaButtonReceiver.setDpadMode(1); // android menus etc.
+            /* Suspend timers while another app is in front */
+            autoPoweroffSuspend(true);
+        }
+    };
 
     private String getForegroundPackageName(Context context) {
         ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);

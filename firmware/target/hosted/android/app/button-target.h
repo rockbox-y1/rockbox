@@ -83,7 +83,6 @@ bool android_back_button_ignored(void);
 
 /* called from the action hook (apps/action.c) to run the host-side part */
 void y1_screen_off(void);
-void y1_shutdown(void);
 #endif
 
 #endif /* _BUTTON_TARGET_H_ */

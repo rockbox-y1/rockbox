@@ -48,10 +48,6 @@
 #include "wps.h"
 #include "skin_buffer.h"
 #include "disk.h"
-#ifdef INNIOASIS_Y1
-#include "../firmware/target/hosted/android/brightness-innioasis.h"
-#include "../firmware/target/hosted/android/shutdown-innioasis.h"
-#endif
 
 static const struct browse_folder_info config = {ROCKBOX_DIR, SHOW_CFG};
 static int show_info(void);
@@ -474,6 +470,7 @@ static int show_info(void)
 MENUITEM_FUNCTION(show_info_item, 0, ID2P(LANG_ROCKBOX_INFO),
                   show_info, NULL, Icon_NOICON);
 
+/* Time/Date settings can be handled by Android for the Innioasis Y1 */
 #if CONFIG_RTC && !defined(INNIOASIS_Y1)
 int time_screen(void* ignored);
 MENUITEM_FUNCTION(timedate_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_TIME_MENU),
@@ -495,7 +492,6 @@ MENUITEM_FUNCTION(show_legal_item, 0, ID2P(LANG_LEGAL_NOTICES),
 MAKE_MENU(info_menu, ID2P(LANG_SYSTEM), 0, Icon_System_menu,
           &show_info_item, &show_credits_item,
           &show_runtime_item, &show_legal_item, &debug_menu_item);
-
 /*      INFO MENU                  */
 /***********************************/
 
@@ -504,6 +500,7 @@ static int main_menu_config(void)
     plugin_load(PLUGIN_APPS_DIR "/main_menu_config.rock", NULL);
     return 0;
 }
+
 MENUITEM_FUNCTION(main_menu_config_item, 0, ID2P(LANG_MAIN_MENU),
                   main_menu_config, NULL, Icon_Rockbox);
 

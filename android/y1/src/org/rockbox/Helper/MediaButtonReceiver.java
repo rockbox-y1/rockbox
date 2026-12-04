@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -44,16 +43,16 @@ public class MediaButtonReceiver
     /* A note on the API being used. 2.2 introduces a new and sane API
      * for handling multimedia button presses
      * http://android-developers.blogspot.com/2010/06/allowing-applications-to-play-nicer.html
-     * 
+     *
      * the old API is flawed. It doesn't have management for
      * concurrent media apps
-     * 
-     * if multiple media apps are running 
+     *
+     * if multiple media apps are running
      * probably all of them want to respond to media keys
-     * 
+     *
      * it's not clear which app wins, it depends on the
      * priority set for the IntentFilter (see below)
-     * 
+     *
      * so this all might or might not work on < 2.2 */
 
     IMultiMediaReceiver api;
@@ -84,7 +83,7 @@ public class MediaButtonReceiver
     {
         api.register();
     }
-    
+
     public void unregister()
     {
         api.unregister();
@@ -106,29 +105,7 @@ public class MediaButtonReceiver
                 case KeyEvent.KEYCODE_MEDIA_PLAY: return KeyEvent.KEYCODE_DPAD_UP;
                 case KeyEvent.KEYCODE_MEDIA_PAUSE: return KeyEvent.KEYCODE_DPAD_DOWN;
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return KeyEvent.KEYCODE_DPAD_CENTER;
-                default: return KeyEvent.KEYCODE_DPAD_RIGHT;
-            }
-        }
-
-        private static int mediaToFMDpad(int keyCode, int repeatCount) {
-            if (repeatCount > 0){
-                switch (keyCode) {
-                    case KeyEvent.KEYCODE_MEDIA_NEXT: return KeyEvent.KEYCODE_DPAD_RIGHT;
-                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS: return KeyEvent.KEYCODE_DPAD_LEFT;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY: return KeyEvent.KEYCODE_VOLUME_DOWN;
-                    case KeyEvent.KEYCODE_MEDIA_PAUSE: return KeyEvent.KEYCODE_VOLUME_UP;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return KeyEvent.KEYCODE_DPAD_UP; // long press PLAY = Up
-                    default: return KeyEvent.KEYCODE_DPAD_RIGHT;
-                }
-            } else {
-                switch (keyCode) {
-                    case KeyEvent.KEYCODE_MEDIA_NEXT: return KeyEvent.KEYCODE_DPAD_RIGHT;
-                    case KeyEvent.KEYCODE_MEDIA_PREVIOUS: return KeyEvent.KEYCODE_DPAD_LEFT;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY: return KeyEvent.KEYCODE_VOLUME_DOWN;
-                    case KeyEvent.KEYCODE_MEDIA_PAUSE: return KeyEvent.KEYCODE_VOLUME_UP;
-                    case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return KeyEvent.KEYCODE_DPAD_DOWN;
-                    default: return KeyEvent.KEYCODE_DPAD_RIGHT;
-                }
+                default: return 0; /* unknown media key: don't remap */
             }
         }
 
@@ -157,13 +134,11 @@ public class MediaButtonReceiver
                     int action = key.getAction();
                     int mediaCode = key.getKeyCode();
                     int remapRepeatCount = prefs.getInt("remap_repeat_count", 0);
-                    int dpadCode;
-                    if (dpad_mode == 2){
-                        dpadCode = mediaToDpad(mediaCode, remapRepeatCount);
-                    } else {
-                        dpadCode = mediaToFMDpad(mediaCode, remapRepeatCount);
-                    }
+                    int dpadCode = mediaToDpad(mediaCode, remapRepeatCount);
                     prefs.edit().putInt("remap_repeat_count", key.getRepeatCount()).apply();
+
+                    if (dpadCode == 0)
+                        return; /* unknown media key, leave it to other apps */
 
                     long now = SystemClock.uptimeMillis();
 
@@ -193,7 +168,7 @@ public class MediaButtonReceiver
                             abortBroadcast();
                     }
                     else if (key.getAction() == KeyEvent.ACTION_DOWN)
-                    {   
+                    {
                         if (key.getRepeatCount() > 0){
                             /* handle repeat events */
                             RockboxService s = RockboxService.getInstance();
@@ -210,26 +185,26 @@ public class MediaButtonReceiver
             }
         }
     }
-    
-    private interface IMultiMediaReceiver 
+
+    private interface IMultiMediaReceiver
     {
         void register();
         void unregister();
     }
 
-    private static class NewApi 
+    private static class NewApi
                     implements IMultiMediaReceiver, AudioManager.OnAudioFocusChangeListener
     {
         private AudioManager audio_manager;
         private ComponentName receiver_name;
         private boolean running = false;
-        
+
         NewApi(Context c)
         {
             audio_manager = (AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
             receiver_name = new ComponentName(c, MediaReceiver.class);
         }
-        
+
         public void register()
         {
             try {
@@ -265,7 +240,7 @@ public class MediaButtonReceiver
                     RockboxFramebuffer.buttonHandler(KeyEvent.KEYCODE_MEDIA_STOP, false);
             }
         }
-        
+
     }
 
     private static class OldApi implements IMultiMediaReceiver
@@ -279,16 +254,16 @@ public class MediaButtonReceiver
             receiver = new MediaReceiver();
             context = c;
         }
-        
+
         public void register()
         {
-            context.registerReceiver(receiver, filter);            
+            context.registerReceiver(receiver, filter);
         }
 
         public void unregister()
         {
             context.unregisterReceiver(receiver);
         }
-        
+
     }
 }

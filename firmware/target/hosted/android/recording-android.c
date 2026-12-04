@@ -25,7 +25,6 @@
 #include "system.h"
 #include "kernel.h"
 #include "debug.h"
-#include "logf.h"
 #include "pcm.h"
 #include "pcm-internal.h"
 #include "audiohw.h"
@@ -61,7 +60,7 @@ void pcm_rec_dma_init(void)
     jclass cls = (*env)->FindClass(env, "org/rockbox/Helper/Recorder");
     if (!cls)
     {
-        logf("rec: Recorder class not found");
+        (*env)->ExceptionClear(env);
         return;
     }
     Recorder_class  = (*env)->NewGlobalRef(env, cls);
@@ -82,7 +81,6 @@ void pcm_rec_dma_close(void)
 
 void pcm_rec_dma_start(void *addr, size_t size)
 {
-    logf("rec: dma start %p %d", addr, (int)size);
 
     pthread_mutex_lock(&rec_mutex);
     rec_addr   = addr;
@@ -94,12 +92,12 @@ void pcm_rec_dma_start(void *addr, size_t size)
     /* pcm_apply_settings() ran just before, so this is the recording rate */
     unsigned int rate = pcm_get_frequency();
     JNIEnv *env = getJavaEnvironment();
-    (*env)->CallStaticVoidMethod(env, Recorder_class, rec_start_method, (jint)rate);
+    if (env != NULL && Recorder_class != NULL)
+        (*env)->CallStaticVoidMethod(env, Recorder_class, rec_start_method, (jint)rate);
 }
 
 void pcm_rec_dma_stop(void)
 {
-    logf("rec: dma stop");
 
     pthread_mutex_lock(&rec_mutex);
     rec_active = 0;
@@ -109,7 +107,8 @@ void pcm_rec_dma_stop(void)
     if (Recorder_class)
     {
         JNIEnv *env = getJavaEnvironment();
-        (*env)->CallStaticVoidMethod(env, Recorder_class, rec_stop_method);
+        if (env != NULL)
+            (*env)->CallStaticVoidMethod(env, Recorder_class, rec_stop_method);
     }
 }
 
@@ -174,7 +173,8 @@ Java_org_rockbox_Helper_Recorder_nativeRecordData(JNIEnv *env, jclass cls,
 
         if (full)
         {
-            /* must not hold rec_mutex here: the callbacks may call pcm_rec_lock()/pcm_rec_unlock() */
+            /* must not hold rec_mutex here: the callbacks may call
+             * pcm_rec_lock()/pcm_rec_unlock() */
             if (!pcm_rec_dma_complete_callback(PCM_DMAST_OK, &naddr, &nsize))
             {
                 pthread_mutex_lock(&rec_mutex);

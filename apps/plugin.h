@@ -1068,6 +1068,8 @@ struct plugin_api {
     const struct hw_video_display_api *hw_video_display;
 #endif
 };
+
+/* plugin header */
 struct plugin_header {
     struct lc_header lc_hdr; /* must be the first */
     enum plugin_status(*entry_point)(const void*);

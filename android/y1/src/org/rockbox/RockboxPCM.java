@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -35,14 +34,14 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
 
-public class RockboxPCM extends AudioTrack 
+public class RockboxPCM extends AudioTrack
 {
     private static final int streamtype = AudioManager.STREAM_MUSIC;
     private static final int samplerate = 44100;
     /* should be CHANNEL_OUT_STEREO in 2.0 and above */
-    private static final int channels = 
+    private static final int channels =
             AudioFormat.CHANNEL_OUT_STEREO;
-    private static final int encoding = 
+    private static final int encoding =
             AudioFormat.ENCODING_PCM_16BIT;
     private AudioManager audiomanager;
     private RockboxService rbservice;
@@ -168,7 +167,7 @@ public class RockboxPCM extends AudioTrack
         Logger.d("java:postVolumeChangedEvent, avol "+volume+" rbvol "+rbvolume);
         postVolumeChangedEvent(rbvolume);
     }
-    
+
     private void setupVolumeHandler()
     {
         BroadcastReceiver broadcastReceiver = new BroadcastReceiver()
@@ -204,19 +203,19 @@ public class RockboxPCM extends AudioTrack
             new IntentFilter("android.media.VOLUME_CHANGED_ACTION"));
     }
 
-    private int bytes2frames(int bytes) 
+    private int bytes2frames(int bytes)
     {
         /* 1 sample is 2 bytes, 2 samples are 1 frame */
         return (bytes/4);
     }
 
-    private int frames2bytes(int frames) 
+    private int frames2bytes(int frames)
     {
         /* 1 frame is 2 samples, 1 sample is 2 bytes */
         return (frames*4);
     }
 
-    private void play_pause(boolean pause) 
+    private void play_pause(boolean pause)
     {
         RockboxService service = RockboxService.getInstance();
         if (pause)
@@ -235,7 +234,7 @@ public class RockboxPCM extends AudioTrack
             service.startForeground();
             if (getPlayState() == AudioTrack.PLAYSTATE_STOPPED)
             {
-                /* need to fill with silence before starting playback */ 
+                /* need to fill with silence before starting playback */
                 write(raw_data, 0, raw_data.length);
             }
             play();
@@ -252,13 +251,13 @@ public class RockboxPCM extends AudioTrack
     }
 
     @Override
-    public synchronized void stop() throws IllegalStateException 
+    public synchronized void stop() throws IllegalStateException
     {
         /* flush pending data, but turn the volume off so it cannot be heard.
          * This is so that we don't hear old data if music is resumed very
          * quickly after (e.g. when seeking).
          */
-        float old_vol = curpcmvolume; 
+        float old_vol = curpcmvolume;
         try {
             setStereoVolume(0, 0);
             flush();

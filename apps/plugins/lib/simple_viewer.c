@@ -316,7 +316,7 @@ int view_text(const char *title, const char *text)
 #if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
     || (CONFIG_KEYPAD == IPOD_3G_PAD) \
     || (CONFIG_KEYPAD == IPOD_4G_PAD) \
-    || (CONFIG_KEYPAD == INNIOASIS_Y1_PAD) 
+    || (CONFIG_KEYPAD == INNIOASIS_Y1_PAD)
             goto out;
 #endif
         case PLA_UP_REPEAT:
@@ -338,7 +338,7 @@ int view_text(const char *title, const char *text)
 #if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
     || (CONFIG_KEYPAD == IPOD_3G_PAD) \
     || (CONFIG_KEYPAD == IPOD_4G_PAD) \
-    || (CONFIG_KEYPAD == INNIOASIS_Y1_PAD) 
+    || (CONFIG_KEYPAD == INNIOASIS_Y1_PAD)
             goto out;
 #endif
             scroll_up(&info, info.display_lines);
