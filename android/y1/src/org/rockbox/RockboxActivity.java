@@ -53,7 +53,7 @@ public class RockboxActivity extends Activity
         setContentView(R.layout.main);
         /* Track the display state: PowerManager.isScreenOn() lags behind
          * the actual screen-off transition, which then messes with the
-         * timer suspensions later */
+         * timer suspension later */
         IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_ON);
         screenFilter.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(screenStateReceiver, screenFilter);
@@ -61,7 +61,6 @@ public class RockboxActivity extends Activity
         intent.setAction(Intent.ACTION_MAIN);
         intent.putExtra("callback", new ResultReceiver(new Handler(getMainLooper())) {
             private boolean unzip = false;
-            private ProgressDialog loadingdialog;
             private void createProgressDialog()
             {
                 loadingdialog = new ProgressDialog(RockboxActivity.this);
@@ -69,17 +68,38 @@ public class RockboxActivity extends Activity
                 loadingdialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
                 loadingdialog.setIndeterminate(true);
                 loadingdialog.setCancelable(false);
-                loadingdialog.show();
+                try {
+                    loadingdialog.show();
+                } catch (Exception e) {
+                    loadingdialog = null;
+                }
+            }
+
+            private void dismissLoadingDialog()
+            {
+                if (loadingdialog != null)
+                {
+                    try {
+                        loadingdialog.dismiss();
+                    } catch (Exception ignored) {
+                        // ignore
+                    }
+                    loadingdialog = null;
+                }
             }
 
             @Override
             protected void onReceiveResult(final int resultCode, final Bundle resultData)
             {
+                /* On boot the activity sometimes gets destroyed while the activity 
+                 * is still active. This can result in crashes, so ignore those. */
+                if (isFinishing() || isDestroyed())
+                    return;
+                try {
                 RockboxFramebuffer fb;
                 switch (resultCode) {
                     case RockboxService.RESULT_INVOKING_MAIN:
-                        if (loadingdialog != null)
-                            loadingdialog.dismiss();
+                        dismissLoadingDialog();
                         fb = new RockboxFramebuffer(RockboxActivity.this);
                         setContentView(fb);
                         fb.requestFocus();
@@ -87,9 +107,12 @@ public class RockboxActivity extends Activity
                     case RockboxService.RESULT_LIB_LOAD_PROGRESS:
                         if (loadingdialog == null)
                             createProgressDialog();
-                        loadingdialog.setIndeterminate(false);
-                        loadingdialog.setMax(resultData.getInt("max", 100));
-                        loadingdialog.setProgress(resultData.getInt("value", 0));
+                        if (loadingdialog != null)
+                        {
+                            loadingdialog.setIndeterminate(false);
+                            loadingdialog.setMax(resultData.getInt("max", 100));
+                            loadingdialog.setProgress(resultData.getInt("value", 0));
+                        }
                         break;
                     case RockboxService.RESULT_LIB_LOADED:
                         unzip = resultData.getBoolean("unzip");
@@ -110,6 +133,10 @@ public class RockboxActivity extends Activity
                         finish();
                         break;
                 }
+                } catch (Exception e) {
+                    Log.e("RockboxActivity", "ignoring service result " + resultCode
+                            + " on a dead activity instance", e);
+                }
             }
         });
         startService(intent);
@@ -123,6 +150,8 @@ public class RockboxActivity extends Activity
     }
 
     private boolean keyLockWasActive = false;
+
+    private ProgressDialog loadingdialog;
 
     public void onResume()
     {
@@ -175,6 +204,14 @@ public class RockboxActivity extends Activity
         super.onDestroy();
         unregisterReceiver(screenStateReceiver);
         setServiceActivity(false);
+        /* the dialog's window is removed together with the activity, so a later
+         * dismiss() would throw errors */
+        try {
+            if (loadingdialog != null && loadingdialog.isShowing())
+                loadingdialog.dismiss();
+        } catch (Exception ignored) {
+        }
+        loadingdialog = null;
     }
 
     @Override

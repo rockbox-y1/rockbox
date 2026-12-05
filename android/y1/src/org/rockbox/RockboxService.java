@@ -152,8 +152,16 @@ public class RockboxService extends Service
 
     private void putResult(int resultCode, Bundle resultData)
     {
+        /* the receiver belongs to an instance of RockboxActivity that may have
+         * been destroyed (eg. during boot) */
         if (mResultReceiver != null)
-            mResultReceiver.send(resultCode, resultData);
+        {
+            try {
+                mResultReceiver.send(resultCode, resultData);
+            } catch (Exception e) {
+                Log.e("RockboxService", "could not deliver result " + resultCode, e);
+            }
+        }
     }
 
     private void doStart(Intent intent)
