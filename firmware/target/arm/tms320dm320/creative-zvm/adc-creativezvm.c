@@ -6,7 +6,7 @@
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
  *
- * Copyright (C) 2026 The Rockbox contributors
+ * Copyright (C) 2007 by Karl Kurbjun
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -18,18 +18,17 @@
  *
  ****************************************************************************/
 
-#ifndef BRIGHTNESS_INNIOASIS_H
-#define BRIGHTNESS_INNIOASIS_H
+#include "cpu.h"
+#include "adc.h"
+#include "adc-target.h"
+#include "kernel.h"
 
-/* Set Android brightness to a specific percentage (0-100) */
-/* int android_brightness_set_percent(int percent); */
+void adc_init(void)
+{
+}
 
-/* Get current Android brightness as percentage (0-100) */
-int android_brightness_get_percent(void);
-
-bool backlight_hw_init(void);
-void backlight_hw_on(void);
-void backlight_hw_off(void);
-void backlight_hw_brightness(int brightness);
-
-#endif /* BRIGHTNESS_INNIOASIS_H */
+/* Called to get the recent ADC reading */
+inline unsigned short adc_read(int channel)
+{
+    return (short)channel;
+}

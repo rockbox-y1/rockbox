@@ -432,8 +432,8 @@ MAKE_MENU(usb_menu, ID2P(LANG_USB_MENU), 0, Icon_NOICON,
 #endif
          );
 
-#ifdef INNIOASIS_Y1
-MENUITEM_SETTING(wheel_haptics_intensity, &global_settings.vibration_intensity, NULL);
+#ifdef HAVE_HAPTICS
+MENUITEM_SETTING(haptics_intensity, &global_settings.vibration_intensity, NULL);
 #endif
 
 MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
@@ -475,7 +475,7 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
 #endif
             &keyclick_menu,
 #ifdef INNIOASIS_Y1
-            &wheel_haptics_intensity,
+            &haptics_intensity,
 #endif
 #ifdef HAVE_TOUCHPAD_SENSITIVITY_SETTING
             &touchpad_sensitivity,

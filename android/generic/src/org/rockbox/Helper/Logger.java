@@ -25,7 +25,7 @@ import android.util.Log;
 public class Logger
 {
     private static final String TAG = "Rockbox";
-
+    
     public static void i(String s)
     {
         Log.i(TAG, s);

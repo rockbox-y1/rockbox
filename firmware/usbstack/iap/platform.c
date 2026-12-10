@@ -109,7 +109,8 @@ IAPBool iap_platform_get_play_status(struct IAPContext* iap_ctx, struct IAPPlatf
     status->track_pos_ms   = id3->elapsed;
     status->track_index    = playlist_get_display_index() - 1;
     status->track_count    = playlist_amount();
-    status->track_caps     = IAPIPodStateTrackCapBits_HasReleaseDate;
+    status->track_caps     = id3->year > 0 ?
+        IAPIPodStateTrackCapBits_HasReleaseDate : 0;
     if(plt->aa_slot >= 0 && playback_current_aa_hid(plt->aa_slot) >= 0) {
         status->track_caps |= IAPIPodStateTrackCapBits_HasAlbumArts;
     }
@@ -277,7 +278,7 @@ IAPBool iap_platform_get_hold_switch_state(struct IAPContext* iap_ctx, IAPBool* 
 }
 
 /* taken from iap-core.c */
-static void get_trackinfo(const unsigned int track, struct mp3entry* id3) {
+static bool get_trackinfo(const unsigned int track, struct mp3entry* id3) {
     int tracknum = track;
     tracknum += playlist_get_first_index(NULL);
     if(tracknum >= playlist_amount()) {
@@ -286,10 +287,16 @@ static void get_trackinfo(const unsigned int track, struct mp3entry* id3) {
 
     if(playlist_next(0) != tracknum) {
         struct playlist_track_info info;
-        playlist_get_track_info(NULL, tracknum, &info);
-        get_metadata(id3, -1, info.filename);
+        if(playlist_get_track_info(NULL, tracknum, &info) != 0)
+            return false;
+        return get_metadata(id3, -1, info.filename);
     } else {
-        memcpy(id3, audio_current_track(), sizeof(*id3));
+        const struct mp3entry* current = audio_current_track();
+        if(current == NULL)
+            return false;
+        /* mp3entry contains pointers into its own tag buffers. */
+        copy_mp3entry(id3, current);
+        return true;
     }
 }
 
@@ -299,13 +306,14 @@ IAPBool iap_platform_get_indexed_track_info(struct IAPContext* iap_ctx, uint32_t
     struct playlist_track_info track;
     struct mp3entry            id3;
     check_act(playlist_get_track_info(NULL, index, &track) == 0, return iap_false);
-    get_trackinfo(index, &id3);
+    check_act(get_trackinfo(index, &id3), return iap_false);
 
     if(info->total_ms != NULL) {
         *info->total_ms = id3.length;
     }
     if(info->caps != NULL) {
-        *info->caps = IAPIPodStateTrackCapBits_HasReleaseDate;
+        *info->caps = id3.year > 0 ?
+            IAPIPodStateTrackCapBits_HasReleaseDate : 0;
         /* FIXME: respect index */
         if(plt->aa_slot >= 0 && playback_current_aa_hid(plt->aa_slot) >= 0) {
             *info->caps |= IAPIPodStateTrackCapBits_HasAlbumArts;

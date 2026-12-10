@@ -35,8 +35,6 @@ import android.view.WindowManager;
 import android.widget.Toast;
 import android.content.Context;
 import android.util.Log;
-import android.app.ActivityManager;
-import java.util.List;
 
 public class RockboxActivity extends Activity
 {
@@ -253,29 +251,11 @@ public class RockboxActivity extends Activity
                 return; /* back in Rockbox, timers run again */
             if (!screenOn)
                 return; /* screen off: Rockbox is still in front, timers run */
-            String foregroundPackage = getForegroundPackageName(RockboxActivity.this);
-            if (foregroundPackage.equals(getPackageName()))
-                return; /* focus lost inside Rockbox (e.g. startup surface swap) */
             MediaButtonReceiver.setDpadMode(1); // android menus etc.
             /* Suspend timers while another app is in front */
             autoPoweroffSuspend(true);
         }
     };
-
-    private String getForegroundPackageName(Context context) {
-        ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-
-        try {
-            List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(1);
-            if (tasks != null && !tasks.isEmpty()) {
-                return tasks.get(0).baseActivity.getPackageName();
-            }
-        } catch (Exception e) {
-            Log.e("RockboxActivity", "Error getting foreground package", e);
-        }
-
-        return "unknown";
-    }
 
     /* call native method to trigger key lock */
     public native static void keyLock(boolean keyLock);

@@ -111,8 +111,12 @@ start:
     if(pulled_buf_cursor == pulled_buf_size) {
         /* run out of previously pulled data.
          * let's start filling them, by requesting new data from upstream */
-        if(!pcm_play_dma_complete_callback(PCM_DMAST_OK, (const void**)&pulled_buf, &pulled_buf_size)) {
-            /* no more data, but we have to keep sending something as long as the audio stream interface is enabled */
+        if(!pcm_play_dma_complete_callback(PCM_DMAST_OK,
+                                           (const void**)&pulled_buf,
+                                           &pulled_buf_size) ||
+           !pulled_buf || !pulled_buf_size) {
+            /* Empty PCM buffers can occur at track boundaries; do not spin
+             * when no samples are available. */
             exhausted = true;
             goto start;
         }
@@ -225,6 +229,7 @@ bool iap_audio_init(void) {
     return true;
 
 error:
+    usb_drv_batch_deinit();
     for(size_t i = 0; i < ARRAYLEN(staging_buffers); i += 1) {
         if(staging_buffers[i].buf.ptr != NULL) {
             core_free(staging_buffers[i].buf.handle);

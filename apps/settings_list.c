@@ -2388,9 +2388,9 @@ const struct settings_list settings[] = {
                    ID2P(LANG_STRONG)),
     OFFON_SETTING(0, keyclick_repeats, LANG_KEYCLICK_REPEATS, false,
                   "keyclick repeats", NULL),
-#ifdef INNIOASIS_Y1
-    CHOICE_SETTING(0, vibration_intensity, LANG_WHEEL_HAPTICS_INTENSITY, 6,
-                   "wheel haptics intensity", "0,1,2,3,4,5,6,7,8,9", NULL, 10,
+#ifdef HAVE_HAPTICS
+    CHOICE_SETTING(0, vibration_intensity, LANG_HAPTICS_INTENSITY, 6,
+                   "haptics intensity", "0,1,2,3,4,5,6,7,8,9", NULL, 10,
                    ID2P(LANG_OFF), "1", "2", "3", "4", "5", "6", "7", "8", "9"),
 #endif
 #endif

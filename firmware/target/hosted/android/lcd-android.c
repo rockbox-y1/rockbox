@@ -27,8 +27,8 @@
 #include "lcd.h"
 #include "button.h"
 #include "debug.h"
-#ifdef INNIOASIS_Y1
-#include "powermgmt.h" /* y1_update_wakelock */
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+#include "powermgmt.h" /* android_update_wakelock */
 #endif
 
 extern JNIEnv *env_ptr;
@@ -45,9 +45,9 @@ static int dpi;
 static int scroll_threshold;
 static bool display_on;
 static bool connected;
-#ifdef INNIOASIS_Y1
-static bool y1_screen_on = false;
-bool y1_screen_is_on(void) { return y1_screen_on; }
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+static bool android_screen_on = false;
+bool android_screen_is_on(void) { return android_screen_on; }
 #endif
 
 /* this might actually be called before lcd_init_device() or even main(), so
@@ -195,9 +195,9 @@ Java_org_rockbox_RockboxFramebuffer_surfaceCreated(JNIEnv *env, jobject this,
         connected = true;
     }
     display_on = true;
-#ifdef INNIOASIS_Y1
-    y1_screen_on = true;
-    y1_update_wakelock(); /* screen on: wakelock only needed with screen off */
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    android_screen_on = true;
+    android_update_wakelock(); /* screen on: wakelock only needed with screen off */
 #endif
 
     /* need to wait for button_queue to be valid to post to */
@@ -219,9 +219,9 @@ Java_org_rockbox_RockboxFramebuffer_surfaceDestroyed(JNIEnv *e, jobject this,
 {
     (void)surfaceholder;
 
-#ifdef INNIOASIS_Y1
-    y1_screen_on = false;
-    y1_update_wakelock(); /* screen off: hold wakelock if a timer is armed */
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    android_screen_on = false;
+    android_update_wakelock(); /* screen off: hold wakelock if a timer is armed */
 #endif
 
     /* only delete if the destroyed surface is the one currently in use to

@@ -53,7 +53,7 @@
 #include "pcf50606.h"
 #endif
 
-#ifdef INNIOASIS_Y1
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
 #include "powermgmt-android.h"
 #endif
 
@@ -114,7 +114,7 @@ void handle_auto_poweroff(void);
 static int poweroff_timeout = 0;
 static long last_event_tick = 0;
 
-#ifdef INNIOASIS_Y1
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
 /* Idle poweroff and sleep timer are only running when in RB.
  * This way there is no sudden poweroff after adjusting settings
  * and returning to RB */
@@ -123,18 +123,18 @@ static bool auto_poweroff_suspended = false;
 /* Hold the wakelock only while a timer is armed and the screen is off
  * (with the screen on the CPU is awake anyway, holding it just wastes
  * battery) */
-static bool y1_wakelock_held = false;
-void y1_update_wakelock(void)
+static bool android_wakelock_held = false;
+void android_update_wakelock(void)
 {
     bool want = (poweroff_timeout > 0 || sleeptimer_active)
-                && !auto_poweroff_suspended && !y1_screen_is_on();
+                && !auto_poweroff_suspended && !android_screen_is_on();
     int rc = 0;
-    if (want && !y1_wakelock_held)
+    if (want && !android_wakelock_held)
         rc = android_acquire_wakelock();
-    else if (!want && y1_wakelock_held)
+    else if (!want && android_wakelock_held)
         rc = android_release_wakelock();
     if (rc == 0)
-        y1_wakelock_held = want;
+        android_wakelock_held = want;
 }
 #endif
 
@@ -1112,8 +1112,8 @@ void shutdown_hw(enum shutdown_type sd_type)
 void set_poweroff_timeout(int timeout)
 {
     poweroff_timeout = timeout;
-#ifdef INNIOASIS_Y1
-    y1_update_wakelock();
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    android_update_wakelock();
 #endif
 }
 
@@ -1195,8 +1195,8 @@ static void set_sleep_timer(int seconds)
         sleeptimer_endtick = 0;
     }
     sleeptimer_duration = seconds;
-#ifdef INNIOASIS_Y1
-    y1_update_wakelock();
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    android_update_wakelock();
 #endif
 }
 
@@ -1240,7 +1240,7 @@ static void handle_sleep_timer(void)
 }
 #endif /* BOOTLOADER */
 
-#ifdef INNIOASIS_Y1
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
 void set_auto_poweroff_suspended(bool suspend)
 {
     auto_poweroff_suspended = suspend;
@@ -1249,7 +1249,7 @@ void set_auto_poweroff_suspended(bool suspend)
     if (sleeptimer_active)
         set_sleep_timer(sleeptimer_duration);
 }
-#endif /* INNIOASIS_Y1 */
+#endif /* PLATFORM_ANDROID */
 
 /*
  * We shut off in the following cases:
@@ -1287,8 +1287,8 @@ void handle_auto_poweroff(void)
         sys_poweroff();
     }
 
-#ifdef INNIOASIS_Y1
-    y1_update_wakelock();
+#if (CONFIG_PLATFORM & PLATFORM_ANDROID)
+    android_update_wakelock();
 
     /* Skip both countdowns if outside of Rockbox, low battery shutdown above is not affected */
     if (auto_poweroff_suspended)

@@ -410,9 +410,8 @@ struct user_settings
     int  beep;              /* system beep volume when changing tracks etc. */
     int  keyclick;          /* keyclick volume */
     int  keyclick_repeats;  /* keyclick on repeats */
-#ifdef INNIOASIS_Y1
-    int  vibration_intensity; /* Wheel haptics intensity (Innioasis Y1
-                                 * scroll wheel, 0=off, 1-9) */
+#ifdef HAVE_HAPTICS
+    int  vibration_intensity; /* Wheel haptics intensity (0=off, 1-9) */
 #endif
     bool dithering_enabled;
 #ifdef HAVE_PITCHCONTROL

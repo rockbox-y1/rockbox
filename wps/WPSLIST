@@ -232,7 +232,7 @@ iconset.480x720x(16|24|32):  icons/tango_icons.32x32.bmp
 
 iconset.800x480x(16|24|32):  icons/tango_icons.32x32.bmp
 iconset.480x800x(16|24|32):  icons/tango_icons.32x32.bmp
-iconset.480x360x(16|24|32):  icons/tango_icons.32x32.bmp
+iconset.480x360x(16|24|32):  icons/tango_icons.24x24.bmp
 iconset.480x272x(16|24|32):  icons/tango_icons.18x18.bmp
 iconset.400x240x(16|24|32):  icons/tango_icons.16x16.bmp
 iconset.360x640x(16|24|32):  icons/tango_icons.32x32.bmp
@@ -258,7 +258,7 @@ viewers iconset.480x720x(16|24|32):  icons/tango_icons_viewers.32x32.bmp
 
 viewers iconset.800x480x(16|24|32):  icons/tango_icons_viewers.32x32.bmp
 viewers iconset.480x800x(16|24|32):  icons/tango_icons_viewers.32x32.bmp
-viewers iconset.480x360x(16|24|32):  icons/tango_icons_viewers.32x32.bmp
+viewers iconset.480x360x(16|24|32):  icons/tango_icons_viewers.24x24.bmp
 viewers iconset.480x272x(16|24|32):  icons/tango_icons_viewers.18x18.bmp
 viewers iconset.400x240x(16|24|32):  icons/tango_icons_viewers.16x16.bmp
 viewers iconset.360x640x(16|24|32):  icons/tango_icons_viewers.32x32.bmp

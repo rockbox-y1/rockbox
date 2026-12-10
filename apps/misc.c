@@ -109,10 +109,6 @@
 #include "piezo.h"
 #endif
 
-#ifdef INNIOASIS_Y1
-#include "powermgmt-android.h"
-#endif
-
 /* units used with output_dyn_value */
 const unsigned char * const byte_units[] =
 {
@@ -1590,13 +1586,8 @@ char* string_sleeptimer(char *buffer, size_t buffer_len)
 /* If a sleep timer is running, cancel it, otherwise start one */
 int toggle_sleeptimer(void)
 {
-    int current_timer = get_sleep_timer();
-    int new_duration = current_timer ? 0 : global_settings.sleeptimer_duration;
-
-    set_sleeptimer_duration(new_duration);
-#ifdef INNIOASIS_Y1
-    y1_update_wakelock();
-#endif
+    set_sleeptimer_duration(get_sleep_timer() ? 0
+                    : global_settings.sleeptimer_duration);
     return 0;
 }
 

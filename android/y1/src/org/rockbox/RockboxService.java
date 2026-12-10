@@ -235,7 +235,7 @@ public class RockboxService extends Service
                 }
                 final int BUFFER = 8*1024;
                 String rockboxDirPath = "/data/data/org.rockbox/app_rockbox";
-                String rockboxCreditsPath = "/sdcard/.rockbox/rocks/viewers";
+                String rockboxCreditsPath = "/data/data/org.rockbox/app_rockbox/.rockbox/rocks/viewers";
                 String rockboxSdDirPath = "/sdcard/.rockbox/";
 
                 /* the following block unzips libmisc.so, which contains the files
@@ -293,7 +293,7 @@ public class RockboxService extends Service
                 if (doExtract)
                 {
                     boolean extractToSd = false;
-                    if(!rockboxInfoFile.exists()) {
+                    if(rockboxInfoFile.exists()) {
                         extractToSd = true;
                         Log.d("RockboxService", "extracting resources to SD card");
                     }
@@ -376,6 +376,8 @@ public class RockboxService extends Service
                         strm.write("wheel haptics intensity: 9\n");
                         strm.write("idle poweroff: 15\n");
                         strm.write("font: /sdcard/.rockbox/fonts/24-Terminus-Bold.fnt\n");
+                        strm.write("iconset: /sdcard/.rockbox/icons/tango_icons.24x24.bmp\n");
+                        strm.write("viewers iconset: /sdcard/.rockbox/icons/tango_icons_viewers.24x24.bmp\n");
                         strm.write("timestretch enabled: on\n");
                         strm.write("Timestretch mode: on\n");
                         strm.write("volume adjustment mode: perceptual\n");

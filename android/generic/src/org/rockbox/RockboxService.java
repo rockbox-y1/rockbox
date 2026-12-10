@@ -33,8 +33,10 @@ import org.rockbox.Helper.MediaButtonReceiver;
 import org.rockbox.Helper.RunForegroundManager;
 import android.app.Activity;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.Environment;
 import android.os.IBinder;
 import android.os.ResultReceiver;
@@ -56,6 +58,9 @@ public class RockboxService extends Service
     private MediaButtonReceiver mMediaButtonReceiver;
     private ResultReceiver mResultReceiver;
 
+    private PowerManager pm;
+    private PowerManager.WakeLock wakeLock;
+
     /* possible result values for intent handling */ 
     public static final int RESULT_INVOKING_MAIN = 0;
     public static final int RESULT_LIB_LOAD_PROGRESS = 1;
@@ -68,8 +73,10 @@ public class RockboxService extends Service
     public void onCreate()
     {
         instance = this;
+        pm = (PowerManager) this.getSystemService(Context.POWER_SERVICE);
         mMediaButtonReceiver = new MediaButtonReceiver(this);
         mFgRunner = new RunForegroundManager(this);
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RockboxWakeLock");
     }
 
     public static RockboxService getInstance()
@@ -77,6 +84,22 @@ public class RockboxService extends Service
         /* don't call the constructor here, the instances are managed by
          * android, so we can't just create a new one */
         return instance;
+    }
+
+    /* called from the native side: hold the CPU awake while a timer is
+     * armed and the screen is off (idle poweroff / sleep timer) */
+    public void acquireWakeLock()
+    {
+        if (wakeLock != null && !wakeLock.isHeld()) {
+            wakeLock.acquire();
+        }
+    }
+
+    public void releaseWakeLock()
+    {
+        if (wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+        }
     }
 
     public boolean isRockboxRunning()

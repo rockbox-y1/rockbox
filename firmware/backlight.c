@@ -46,7 +46,7 @@
 #endif
 
 #ifdef INNIOASIS_Y1
-#include "brightness-innioasis.h"
+#include "target/hosted/android/backlight-target.h"
 #endif
 
 #ifndef SIMULATOR

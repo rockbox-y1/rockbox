@@ -64,6 +64,9 @@
 #define HAVE_WHEEL_ACCELERATION
 #define WHEEL_ACCEL_START 450
 #define WHEEL_ACCELERATION 3
+
+/* Scroll wheel haptic feedback (vibration motor) */
+#define HAVE_HAPTICS
 /* define this if you have a real-time clock */
 #define CONFIG_RTC APPLICATION
 

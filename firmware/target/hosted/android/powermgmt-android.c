@@ -131,6 +131,7 @@ int _battery_time(void)
                                            __battery_time_remaining);
     return estimated > 0 ? estimated : -1;
 }
+#endif /* INNIOASIS_Y1 */
 
 int android_acquire_wakelock(void)
 {
@@ -175,4 +176,3 @@ int android_release_wakelock(void)
     }
     return 0;
 }
-#endif
