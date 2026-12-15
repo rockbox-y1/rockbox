@@ -1,0 +1,149 @@
+name: Build latest ROMs
+
+on:
+  push:
+    branches: [ "clean" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_PATH: /usr/local/lib/android/sdk
+      ANDROID_NDK_PATH: /home/runner/android-ndk-r10e
+      ANDROID_NDK_ROOT: /home/runner/android-ndk-r10e
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: setup java 17 for toolchain install
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - name: cache apt
+      uses: actions/cache@v4
+      with:
+        path: |
+          /var/cache/apt
+          /var/lib/apt/lists
+        key: ${{ runner.os }}-apt-v1
+        restore-keys: |
+          ${{ runner.os }}-apt-
+
+    - name: cache android SDK/NDK
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/android-sdk
+          ~/android-ndk-r10e
+        key: ${{ runner.os }}-android-sdk-ndk-${{ hashFiles('android/y1/installToolchain.sh') }}
+        restore-keys: |
+          ${{ runner.os }}-android-sdk-ndk-
+
+    - name: prepare build environment
+      run: |
+        sudo apt update
+        sudo apt install -y lib32z1 golang-go
+        java --version
+        cd android/y1
+        yes | ./installToolchain.sh
+    
+    - name: build go tools
+      run: |
+        mkdir android/y1/build
+        cd android/y1/build
+        export GOPATH=$PWD/go
+        export CGO_ENABLED=0
+        export GOOS=linux
+        export GOARCH=arm
+        export GOARM=6
+        git clone https://github.com/rockbox-y1/gocurl.git 
+        cd gocurl
+        git checkout json-data
+        go build -ldflags '-s -w' -o gocurl
+        cd ..
+        git clone https://codeberg.org/rockbox-y1/download-podcast.git
+        cd download-podcast
+        git checkout patches
+        git clone https://github.com/rockbox-y1/id3-go.git
+        cd id3-go
+        git checkout patches
+        cd ..
+        go build -o poddl
+    
+    # jdk 11 is the last javac that still accepts source/target 7
+    - name: setup java 11 for rockbox build
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 11
+
+    - name: build rockbox
+      run: |
+        java --version
+        cd android/y1/build
+        ../../../tools/configure --target=310 --lcdwidth=480 --lcdheight=360 --type=n
+        make clean
+        make
+        make classes
+        make zip
+        make unsigned-apk
+        # Sign APK
+        APKSIGNER=""
+        if command -v apksigner >/dev/null 2>&1; then
+            APKSIGNER="apksigner"
+        elif [ -n "$ANDROID_SDK_PATH" ] && [ -f "$ANDROID_SDK_PATH/build-tools/$(ls -1 "$ANDROID_SDK_PATH/build-tools" | tail -1)/apksigner" ]; then
+            APKSIGNER="$ANDROID_SDK_PATH/build-tools/$(ls -1 "$ANDROID_SDK_PATH/build-tools" | tail -1)/apksigner"
+        fi
+        $APKSIGNER sign --key ../platform.pk8 --cert ../platform.x509.pem rockbox_unsigned.apk
+        cp rockbox_unsigned.apk rockbox.apk
+      
+    - name: bundle update.zip
+      run: |
+        cd android/y1/build
+        mkdir update
+        cp -r libs update/libs
+        cp rockbox.apk update/rockbox.apk
+        cp ../scripts/install-recovery.sh update/.
+        cp ../scripts/99Y1ButtonScript update/.
+        cp ../scripts/switch-to-stock.sh update/.
+        cp ../scripts/update.sh update/.
+        cp ../scripts/Rockbox.kl update/.
+        cp ../scripts/Stock.kl update/.
+        cp gocurl/gocurl update/.
+        cp download-podcast/poddl update/.
+        zip -r update.zip update/*
+        rm -rf update
+  
+    # Set release date
+    - name: Set release date
+      id: date
+      run: echo "release_date=$(date +'%d-%m-%Y')" >> $GITHUB_OUTPUT
+    
+    # Create single release
+    - name: create release
+      id: create_release
+      uses: shogo82148/actions-create-release@v1
+      with:
+        release_name: Rockbox-Y1 Nightly-${{ steps.date.outputs.release_date }}
+        tag_name: nightly-${{ github.sha }}
+        prerelease: false
+        make_latest: true
+    
+    # Upload all assets to single release
+    - name: upload APK
+      uses: shogo82148/actions-upload-release-asset@v1
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./android/y1/build/rockbox.apk
+        asset_name: rockbox.apk
+        asset_content_type: application/vnd.android.package-archive
+
+    - name: upload update.zip
+      uses: shogo82148/actions-upload-release-asset@v1
+      with:
+        upload_url: ${{ steps.create_release.outputs.upload_url }}
+        asset_path: ./android/y1/build/update.zip
+        asset_name: update.zip
+        asset_content_type: application/zip
