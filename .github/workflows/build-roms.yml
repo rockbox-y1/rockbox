@@ -2,7 +2,7 @@ name: Build latest ROMs
 
 on:
   push:
-    branches: [ "clean" ]
+    branches: [ "rc" ]
 
 jobs:
   build:
@@ -62,15 +62,6 @@ jobs:
         cd gocurl
         git checkout json-data
         go build -ldflags '-s -w' -o gocurl
-        cd ..
-        git clone https://codeberg.org/rockbox-y1/download-podcast.git
-        cd download-podcast
-        git checkout patches
-        git clone https://github.com/rockbox-y1/id3-go.git
-        cd id3-go
-        git checkout patches
-        cd ..
-        go build -o poddl
     
     # jdk 11 is the last javac that still accepts source/target 7
     - name: setup java 11 for rockbox build
@@ -107,12 +98,9 @@ jobs:
         cp rockbox.apk update/rockbox.apk
         cp ../scripts/install-recovery.sh update/.
         cp ../scripts/99Y1ButtonScript update/.
-        cp ../scripts/switch-to-stock.sh update/.
         cp ../scripts/update.sh update/.
         cp ../scripts/Rockbox.kl update/.
-        cp ../scripts/Stock.kl update/.
         cp gocurl/gocurl update/.
-        cp download-podcast/poddl update/.
         zip -r update.zip update/*
         rm -rf update
   
